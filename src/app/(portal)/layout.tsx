@@ -13,83 +13,125 @@ export default function PortalLayout({
 }) {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [profile, setProfile] = useState<SoldierProfile | null>(null);
   const [alertStatus, setAlertStatus] = useState<PublicAlertStatus | null>(null);
 
   useEffect(() => {
     let active = true;
 
-    async function initPortal() {
-      const supabase = createClient();
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      if (!session?.user) {
-        if (active) router.replace('/login');
-        return;
+    const failTimer = setTimeout(() => {
+      if (active && loading) {
+        setErrorMsg('Таймаут соединения с базой данных (4 сек). Нажмите кнопку ниже для сброса кэша браузера.');
       }
+    }, 4500);
 
-      const { data: profileData } = await supabase
-        .from('profiles')
-        .select('*, ranks(*)')
-        .eq('auth_user_id', session.user.id)
-        .maybeSingle();
+    async function initPortal() {
+      try {
+        const supabase = createClient();
+        const { data: userData, error: userErr } = await supabase.auth.getUser();
 
-      let resolvedProfile = profileData as SoldierProfile | null;
+        if (userErr || !userData?.user) {
+          clearTimeout(failTimer);
+          if (active) router.replace('/login');
+          return;
+        }
 
-      if (!resolvedProfile) {
-        const { data: fallbackData } = await supabase
+        const { data: profileData, error: profErr } = await supabase
           .from('profiles')
           .select('*')
-          .eq('auth_user_id', session.user.id)
+          .eq('auth_user_id', userData.user.id)
           .maybeSingle();
-        resolvedProfile = fallbackData as SoldierProfile | null;
-      }
 
-      if (!resolvedProfile) {
-        if (active) router.replace('/auth/callback');
-        return;
-      }
+        if (profErr) {
+          clearTimeout(failTimer);
+          if (active) setErrorMsg(`Ошибка БД (${profErr.code}): ${profErr.message}`);
+          return;
+        }
 
-      if (resolvedProfile.onboarding_status === 'blacklisted') {
-        if (active) router.replace('/onboarding/blacklisted');
-        return;
-      }
+        const resolvedProfile = profileData as SoldierProfile | null;
 
-      if (
-        resolvedProfile.onboarding_status === 'pending_screening' ||
-        resolvedProfile.onboarding_status === 'rejected_screening'
-      ) {
-        if (active) router.replace('/onboarding/screening');
-        return;
-      }
+        if (!resolvedProfile) {
+          clearTimeout(failTimer);
+          if (active) setErrorMsg(`Профиль для ${userData.user.id} не найден`);
+          return;
+        }
 
-      if (
-        resolvedProfile.onboarding_status === 'approved_rookie' ||
-        resolvedProfile.onboarding_status === 'in_training_kmb'
-      ) {
-        if (active) router.replace('/onboarding/register');
-        return;
-      }
+        if (resolvedProfile.onboarding_status === 'blacklisted') {
+          clearTimeout(failTimer);
+          if (active) router.replace('/onboarding/blacklisted');
+          return;
+        }
 
-      const { data: alertData } = await supabase
-        .from('public_alert_status')
-        .select('*')
-        .maybeSingle();
+        if (
+          resolvedProfile.onboarding_status === 'pending_screening' ||
+          resolvedProfile.onboarding_status === 'rejected_screening'
+        ) {
+          clearTimeout(failTimer);
+          if (active) router.replace('/onboarding/screening');
+          return;
+        }
 
-      if (active) {
-        setProfile(resolvedProfile);
-        setAlertStatus((alertData as PublicAlertStatus | null) || null);
-        setLoading(false);
+        if (
+          resolvedProfile.onboarding_status === 'approved_rookie' ||
+          resolvedProfile.onboarding_status === 'in_training_kmb'
+        ) {
+          clearTimeout(failTimer);
+          if (active) router.replace('/onboarding/register');
+          return;
+        }
+
+        const { data: alertData } = await supabase
+          .from('public_alert_status')
+          .select('*')
+          .maybeSingle();
+
+        clearTimeout(failTimer);
+        if (active) {
+          setProfile(resolvedProfile);
+          setAlertStatus((alertData as PublicAlertStatus | null) || null);
+          setLoading(false);
+        }
+      } catch (e: any) {
+        clearTimeout(failTimer);
+        if (active) setErrorMsg(e?.message || 'Сбой загрузки портала');
       }
     }
 
     initPortal();
     return () => {
       active = false;
+      clearTimeout(failTimer);
     };
   }, [router]);
+
+  const handleResetCache = async () => {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      for (const r of regs) await r.unregister();
+    }
+    window.location.href = '/login';
+  };
+
+  if (errorMsg) {
+    return (
+      <div className="min-h-screen bg-[#0D0F12] text-[#E8E6E1] flex items-center justify-center px-4">
+        <div className="border border-[#A63A3A] bg-[#14171D] p-6 rounded-sm text-center space-y-4 max-w-sm w-full">
+          <div className="text-xs font-mono uppercase tracking-wider text-[#E06C6C]">
+            СТАТУС КОНТУРА
+          </div>
+          <p className="text-xs text-[#9A9890] break-words">{errorMsg}</p>
+          <button
+            type="button"
+            onClick={handleResetCache}
+            className="w-full bg-[#C9A84C] text-[#0D0F12] font-bold text-xs font-mono uppercase px-4 py-2.5 rounded-sm"
+          >
+            СБРОСИТЬ КЭШ И ВОЙТИ ЗАНОВО
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (loading || !profile) {
     return (
