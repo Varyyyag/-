@@ -8,9 +8,8 @@ import { OverviewHandbook } from '@/components/documents/OverviewHandbook';
 
 export default function DocumentsPage() {
   const [loading, setLoading] = useState(true);
+  const [section, setSection] = useState<'overview' | 'library' | 'reports'>('overview');
   const [defaultCms, setDefaultCms] = useState(false);
-  const [portalSection, setPortalSection] = useState<'overview' | 'library' | 'reports'>('overview');
-
   const [profile, setProfile] = useState<Record<string, any> | null>(null);
   const [allProfiles, setAllProfiles] = useState<any[]>([]);
   const [recruitment, setRecruitment] = useState<any[]>([]);
@@ -22,14 +21,13 @@ export default function DocumentsPage() {
   const [blacklist, setBlacklist] = useState<any[]>([]);
   const [myReports, setMyReports] = useState<any[]>([]);
   const [myComplaints, setMyComplaints] = useState<any[]>([]);
-  const [myPenalties, setMyPenalties] = useState<any[]>([]);
 
   useEffect(() => {
     let active = true;
 
     if (typeof window !== 'undefined' && window.location.search.includes('cms=1')) {
       setDefaultCms(true);
-      setPortalSection('library');
+      setSection('library');
     }
 
     async function loadAll() {
@@ -46,9 +44,6 @@ export default function DocumentsPage() {
         .eq('auth_user_id', user.id)
         .maybeSingle();
 
-      if (!prof || !active) return;
-      setProfile(prof);
-
       const [
         allProfRes,
         recRes,
@@ -60,28 +55,26 @@ export default function DocumentsPage() {
         blRes,
         repRes,
         compRes,
-        penRes,
       ] = await Promise.all([
-        supabase.from('profiles').select('id, callsign, game_fio, discord_username, department_code, position, position_title').order('callsign', { ascending: true }),
-        supabase.from('recruitment_status').select('*'),
+        supabase.from('profiles').select('*'),
+        supabase.from('recruitment_status').select('*').order('id', { ascending: true }),
         supabase.from('documents_library').select('*').order('created_at', { ascending: false }),
         supabase.from('kbo_kits').select('*').order('created_at', { ascending: false }),
         supabase.from('diplomacy_allies').select('*').order('created_at', { ascending: true }),
         supabase.from('diplomacy_banned').select('*').order('created_at', { ascending: true }),
         supabase.from('diplomacy_agreements').select('*').order('created_at', { ascending: true }),
         supabase.from('blacklist_registry').select('*').order('created_at', { ascending: false }),
-        supabase.from('reports').select('*').eq('profile_id', prof.id).order('created_at', { ascending: false }),
-        supabase.from('isb_complaints').select('*').eq('author_id', prof.id).order('created_at', { ascending: false }),
-        supabase
-          .from('disciplinary_records')
-          .select('*')
-          .eq('profile_id', prof.id)
-          .eq('is_active', true)
-          .order('created_at', { ascending: false }),
+        prof?.id
+          ? supabase.from('reports').select('*').eq('author_id', prof.id).order('created_at', { ascending: false })
+          : Promise.resolve({ data: [] }),
+        prof?.id
+          ? supabase.from('isb_complaints').select('*').eq('author_id', prof.id).order('created_at', { ascending: false })
+          : Promise.resolve({ data: [] }),
       ]);
 
       if (!active) return;
 
+      setProfile(prof || null);
       setAllProfiles(allProfRes.data || []);
       setRecruitment(recRes.data || []);
       setDocs(docsRes.data || []);
@@ -92,7 +85,6 @@ export default function DocumentsPage() {
       setBlacklist(blRes.data || []);
       setMyReports(repRes.data || []);
       setMyComplaints(compRes.data || []);
-      setMyPenalties(penRes.data || []);
       setLoading(false);
     }
 
@@ -112,45 +104,43 @@ export default function DocumentsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-1.5 font-mono text-[11px]">
+      <div className="grid grid-cols-3 gap-2 rounded-[4px] border border-[#C5A059]/25 bg-[#181A1F] p-1.5 font-mono text-[10px] sm:text-xs">
         <button
           type="button"
-          onClick={() => setPortalSection('overview')}
-          className={`py-2.5 px-2 rounded-[4px] border uppercase ${
-            portalSection === 'overview'
-              ? 'border-[#C5A059] bg-[#C5A059] text-[#121316] font-bold'
-              : 'border-[#C5A059]/30 bg-[#181A1F] text-[#DFC07A]'
+          onClick={() => setSection('overview')}
+          className={`rounded-[4px] py-2.5 text-center font-bold uppercase transition-colors ${
+            section === 'overview'
+              ? 'bg-[#C5A059] text-[#121316]'
+              : 'text-[#8E929B] hover:text-[#F2F2F2]'
           }`}
         >
           ОБЗОР И СТАТУС
         </button>
-
         <button
           type="button"
-          onClick={() => setPortalSection('library')}
-          className={`py-2.5 px-2 rounded-[4px] border uppercase ${
-            portalSection === 'library'
-              ? 'border-[#C5A059] bg-[#C5A059] text-[#121316] font-bold'
-              : 'border-[#C5A059]/30 bg-[#181A1F] text-[#DFC07A]'
+          onClick={() => setSection('library')}
+          className={`rounded-[4px] py-2.5 text-center font-bold uppercase transition-colors ${
+            section === 'library'
+              ? 'bg-[#C5A059] text-[#121316]'
+              : 'text-[#8E929B] hover:text-[#F2F2F2]'
           }`}
         >
           УСТАВЫ И КБО
         </button>
-
         <button
           type="button"
-          onClick={() => setPortalSection('reports')}
-          className={`py-2.5 px-2 rounded-[4px] border uppercase ${
-            portalSection === 'reports'
-              ? 'border-[#C5A059] bg-[#C5A059] text-[#121316] font-bold'
-              : 'border-[#C5A059]/30 bg-[#181A1F] text-[#DFC07A]'
+          onClick={() => setSection('reports')}
+          className={`rounded-[4px] py-2.5 text-center font-bold uppercase transition-colors ${
+            section === 'reports'
+              ? 'bg-[#C5A059] text-[#121316]'
+              : 'text-[#8E929B] hover:text-[#F2F2F2]'
           }`}
         >
           РАПОРТЫ И ИСБ
         </button>
       </div>
 
-      {portalSection === 'overview' && (
+      {section === 'overview' && (
         <OverviewHandbook
           profile={profile}
           allProfiles={allProfiles}
@@ -158,7 +148,7 @@ export default function DocumentsPage() {
         />
       )}
 
-      {portalSection === 'library' && (
+      {section === 'library' && (
         <DocumentsLibrary
           profile={profile}
           initialDocs={docs}
@@ -171,13 +161,12 @@ export default function DocumentsPage() {
         />
       )}
 
-      {portalSection === 'reports' && (
+      {section === 'reports' && (
         <ReportsAndComplaints
           profile={profile}
           allProfiles={allProfiles}
           initialReports={myReports}
           initialComplaints={myComplaints}
-          myActivePenalties={myPenalties}
         />
       )}
     </div>
