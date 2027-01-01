@@ -21,14 +21,14 @@ export default async function PortalLayout({
 
   const { data: profileData } = await supabase
     .from('profiles')
-    .select('*, ranks(*)')
+    .select('*')
     .eq('auth_user_id', user.id)
     .maybeSingle();
 
   const profile = profileData as SoldierProfile | null;
 
   if (!profile) {
-    redirect('/auth/callback?sync=1');
+    redirect('/onboarding/screening');
   }
 
   if (profile.onboarding_status === 'blacklisted') {
