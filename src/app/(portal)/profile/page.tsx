@@ -1,76 +1,127 @@
-import React from 'react';
-import { redirect } from 'next/navigation';
-import { ShieldCheck, Radio } from 'lucide-react';
-import { createClient } from '@/lib/supabase/server';
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { Shield, Award, CheckCircle2, UserCheck } from 'lucide-react';
+import { createClient } from '@/lib/supabase/client';
 import { TacticalCard } from '@/components/ui/TacticalCard';
 import type { SoldierProfile } from '@/types/database';
 
-export default async function ProfilePlaceholderPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export default function ProfilePage() {
+  const [profile, setProfile] = useState<SoldierProfile | null>(null);
+  const [rankTitle, setRankTitle] = useState<string>('Главнокомандующий');
 
-  if (!user) redirect('/login');
+  useEffect(() => {
+    let active = true;
 
-  const { data } = await supabase
-    .from('profiles')
-    .select('*, ranks(*)')
-    .eq('auth_user_id', user.id)
-    .single();
+    async function loadProfile() {
+      const supabase = createClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
 
-  const profile = data as SoldierProfile | null;
-  if (!profile) redirect('/login');
+      if (!session?.user) return;
+
+      const { data: prof } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('auth_user_id', session.user.id)
+        .maybeSingle();
+
+      if (!prof || !active) return;
+
+      setProfile(prof as SoldierProfile);
+
+      if (prof.rank_id) {
+        const { data: rankRow } = await supabase
+          .from('ranks')
+          .select('title')
+          .eq('id', prof.rank_id)
+          .maybeSingle();
+
+        if (rankRow?.title && active) {
+          setRankTitle(rankRow.title);
+        }
+      }
+    }
+
+    loadProfile();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!profile) {
+    return (
+      <div className="p-6 text-center font-mono text-xs uppercase tracking-widest text-[#C9A84C]">
+        ЗАГРУЗКА ЛИЧНОГО ДЕЛА...
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-lg sm:text-xl font-bold uppercase tracking-wider text-[#F2F2F2]">
-            Личное дело военнослужащего
-          </h1>
-          <p className="text-xs font-mono text-[#8E929B]">
-            УЗЕЛ СВЯЗИ // АВТОРИЗАЦИЯ ПОДТВЕРЖДЕНА
-          </p>
-        </div>
-        <span className="flex items-center gap-1.5 rounded-[4px] border border-[#2ECC71]/40 bg-[#2ECC71]/10 px-2.5 py-1 font-mono text-xs text-[#2ECC71]">
-          <Radio className="h-3.5 w-3.5" strokeWidth={1.5} />
-          <span>ONLINE</span>
-        </span>
-      </div>
+      <TacticalCard className="p-5 sm:p-7">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#C5A059]/20 pb-5">
+          <div className="flex items-center gap-4">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-[4px] border border-[#C5A059]/50 bg-[#121316]">
+              <Shield className="h-9 w-9 text-[#C5A059]" strokeWidth={1.5} />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[#C5A059]">
+                <span>ЛИЧНЫЙ НОМЕР: {profile.service_number || 'ИГШ-001'}</span>
+                <span className="text-[#2ECC71]">● В СТРОЮ</span>
+              </div>
+              <h1 className="mt-1 text-xl sm:text-2xl font-bold uppercase tracking-wider text-[#F2F2F2]">
+                {profile.callsign || 'Север'}
+              </h1>
+              <p className="text-xs text-[#8E929B]">
+                {profile.game_fio || 'Главнокомандующий 8-го ОТО «Имперский блок»'}
+              </p>
+            </div>
+          </div>
 
-      <TacticalCard className="p-5 sm:p-6">
-        <div className="flex items-center gap-3 border-b border-[#C5A059]/20 pb-4">
-          <ShieldCheck className="h-6 w-6 text-[#C5A059]" strokeWidth={1.5} />
-          <div>
-            <div className="font-mono text-xs text-[#C5A059]">
-              ЖЕТОН: {profile.badge_number} • Л/Д №{profile.personal_file_num}
-            </div>
-            <div className="text-lg font-bold uppercase tracking-wider text-[#F2F2F2]">
-              {profile.callsign} ({profile.game_fio})
-            </div>
+          <div className="rounded-[4px] border border-[#2ECC71]/30 bg-[#2ECC71]/10 px-3.5 py-2 font-mono text-xs text-[#2ECC71] flex items-center gap-2 self-start">
+            <UserCheck className="h-4 w-4" strokeWidth={1.5} />
+            <span>DISCORD ПРИВЯЗАН</span>
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div className="rounded-[4px] bg-[#1E2128] p-3 border border-[#C5A059]/15">
-            <div className="text-[#8E929B]">ВОИНСКОЕ ЗВАНИЕ</div>
-            <div className="mt-1 font-semibold text-[#DFC07A]">
-              {profile.ranks?.name}
+        <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div className="rounded-[4px] border border-[#C5A059]/15 bg-[#121316] p-3.5">
+            <div className="font-mono text-[10px] uppercase text-[#8E929B]">
+              ВОИНСКОЕ ЗВАНИЕ
+            </div>
+            <div className="mt-1 flex items-center gap-1.5 font-bold text-[#DFC07A]">
+              <Award className="h-4 w-4 text-[#C5A059]" strokeWidth={1.5} />
+              <span>{rankTitle}</span>
             </div>
           </div>
-          <div className="rounded-[4px] bg-[#1E2128] p-3 border border-[#C5A059]/15">
-            <div className="text-[#8E929B]">СОЕДИНЕНИЕ</div>
-            <div className="mt-1 font-semibold text-[#F2F2F2]">
-              {profile.department_code}
+
+          <div className="rounded-[4px] border border-[#C5A059]/15 bg-[#121316] p-3.5">
+            <div className="font-mono text-[10px] uppercase text-[#8E929B]">
+              ПОДРАЗДЕЛЕНИЕ / ОРГАН
+            </div>
+            <div className="mt-1 font-bold text-[#F2F2F2]">
+              {profile.department_code || 'ИГШ'}
             </div>
           </div>
-          <div className="rounded-[4px] bg-[#1E2128] p-3 border border-[#C5A059]/15">
-            <div className="text-[#8E929B]">ДОЛЖНОСТЬ</div>
-            <div className="mt-1 font-semibold text-[#F2F2F2]">
-              {profile.primary_position}
+
+          <div className="rounded-[4px] border border-[#C5A059]/15 bg-[#121316] p-3.5">
+            <div className="font-mono text-[10px] uppercase text-[#8E929B]">
+              ДОЛЖНОСТЬ / ВУС
+            </div>
+            <div className="mt-1 font-bold text-[#F2F2F2]">
+              {profile.position_title || profile.vus_code || 'Главнокомандующий'}
             </div>
           </div>
+        </div>
+
+        <div className="mt-5 flex items-center gap-2 rounded-[4px] border border-[#C5A059]/20 bg-[#1E2128] p-3.5 text-xs text-[#8E929B]">
+          <CheckCircle2 className="h-4 w-4 text-[#2ECC71] shrink-0" strokeWidth={1.5} />
+          <span>
+            Базовый каркас и Модуль 0 активны. Личное дело синхронизировано с Discord ID{' '}
+            <span className="font-mono text-[#F2F2F2]">{profile.discord_id}</span>.
+          </span>
         </div>
       </TacticalCard>
     </div>
