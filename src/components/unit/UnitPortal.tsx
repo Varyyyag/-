@@ -34,14 +34,12 @@ const ALL_UNITS = [
 { code: 'ИСИ', name: 'Имперская служба инструктирования', subLabel: 'Отдел' },
 { code: 'ИСО', name: 'Имперская служба обеспечения', subLabel: 'Отдел' },
 ];
-const UNIT_DETAILS: Record<
-string,
-{
+type UnitConfig = {
 subunits: { title: string; mainRoles: string; extraRoles: string; desc: string }[];
 docs: { title: string; code: string; desc: string }[];
 requiresVusOnReport: boolean;
-}
-= {
+};
+const UNIT_DETAILS: Record<string, UnitConfig> = {
 ИСК: {
 requiresVusOnReport: true,
 subunits: [
