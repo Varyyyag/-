@@ -28,12 +28,12 @@ const RANK_PROGRESSION: Record<
   }
 > = {
   0: { nextTitle: 'Рядовой', minDays: 0, minOps: 0, reqCourse: 'КМБ' },
-  1: { nextTitle: 'Ефрейтор', minDays: 28, minOps: 5 },
-  2: { nextTitle: 'Сержант', minDays: 42, minOps: 5, reqCourse: 'Зачёт ООЛС' },
-  3: { nextTitle: 'Старшина', minDays: 60, minOps: 5, reqCourse: 'КПС', reqVusCount: 2 },
-  4: { nextTitle: 'Прапорщик', minDays: 60, minOps: 5 },
+  1: { nextTitle: 'Ефрейтор', minDays: 14, minOps: 5 },
+  2: { nextTitle: 'Сержант', minDays: 21, minOps: 5, reqCourse: 'Зачёт ООЛС' },
+  3: { nextTitle: 'Старшина', minDays: 30, minOps: 5, reqCourse: 'КПС', reqVusCount: 2 },
+  4: { nextTitle: 'Прапорщик', minDays: 30, minOps: 5 },
   5: { nextTitle: 'Лейтенант', minDays: 0, minOps: 5, reqCourse: 'КУС' },
-  6: { nextTitle: 'Капитан', minDays: 60, minOps: 10 },
+  6: { nextTitle: 'Капитан', minDays: 45, minOps: 10 },
   7: { nextTitle: 'Майор (Должностное)', minDays: 0, minOps: 10, isPositional: true },
   8: { nextTitle: 'Полковник (Должностное)', minDays: 0, minOps: 10, isPositional: true },
   9: { nextTitle: 'Генерал-майор (Учредительное)', minDays: 0, minOps: 10, isPositional: true },
@@ -241,7 +241,6 @@ export default function ProfilePage() {
 
   return (
     <div className="space-y-5">
-      {/* КАРТОЧКА ЛИЧНОГО ДЕЛА */}
       <TacticalCard className="p-5 sm:p-7">
         <TacticalShoulderBoard rankOrder={rankOrder} rankName={rankName} />
 
@@ -290,7 +289,6 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* ПОКАЗАТЕЛИ СЛУЖБЫ */}
         <div className="mt-5 grid grid-cols-2 gap-3 text-xs">
           <div className="rounded-[4px] border border-[#C5A059]/15 bg-[#121316] p-3.5">
             <div className="font-mono text-[10px] uppercase text-[#8E929B]">
@@ -331,12 +329,11 @@ export default function ProfilePage() {
         </div>
       </TacticalCard>
 
-      {/* ТРЕКЕР ВЫСЛУГИ ДО СЛЕДУЮЩЕГО ЗВАНИЯ (П. 4.2 ОУ) */}
       <TacticalCard className="p-5 space-y-3">
         <div className="flex items-center justify-between border-b border-[#C5A059]/20 pb-3">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C5A059]">
             <TrendingUp className="h-4 w-4" />
-            <span>Трекер выслуги и аттестации (п. 4.2 ОУ)</span>
+            <span>Трекер выслуги и аттестации</span>
           </div>
           {hasPenalties && (
             <span className="flex items-center gap-1 rounded-[4px] bg-[#E74C3C]/15 px-2 py-0.5 font-mono text-[10px] text-[#E74C3C]">
@@ -359,7 +356,7 @@ export default function ProfilePage() {
 
             {nextStep.isPositional ? (
               <p className="text-[#8E929B]">
-                Присваивается приказом Главнокомандующего при назначении на соответствующую командную должность.
+                Присваивается Главнокомандующим при назначении офицера (от Лейтенанта) на руководящую должность.
               </p>
             ) : (
               <div className="space-y-2 pt-1">
@@ -424,7 +421,6 @@ export default function ProfilePage() {
         ) : null}
       </TacticalCard>
 
-      {/* НАГРАДЫ И ЗНАКИ ОТЛИЧИЯ */}
       <TacticalCard className="p-5">
         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C5A059] border-b border-[#C5A059]/20 pb-3">
           <Medal className="h-4 w-4" />
@@ -447,7 +443,6 @@ export default function ProfilePage() {
         )}
       </TacticalCard>
 
-      {/* СЕРТИФИКАТЫ ИСИ */}
       <TacticalCard className="p-5">
         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C5A059] border-b border-[#C5A059]/20 pb-3">
           <FileCheck2 className="h-4 w-4" />
@@ -484,7 +479,6 @@ export default function ProfilePage() {
         )}
       </TacticalCard>
 
-      {/* ДИСЦИПЛИНАРНЫЙ ЖУРНАЛ И ОТРАБОТКА */}
       <TacticalCard className="p-5">
         <div className="flex items-center justify-between border-b border-[#C5A059]/20 pb-3">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C5A059]">
