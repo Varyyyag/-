@@ -4,7 +4,7 @@ import { RegisterPortal } from '@/components/onboarding/RegisterPortal';
 import { SignOutButton } from '@/components/onboarding/SignOutButton';
 
 export default async function RegisterPage() {
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const {
     data: { user },
@@ -20,7 +20,7 @@ export default async function RegisterPage() {
 
   if (!profile) redirect('/login');
   if (profile.onboarding_status === 'blacklisted') redirect('/onboarding/blacklisted');
-  if (profile.onboarding_status === 'active') redirect('/profile');
+  if (profile.onboarding_status === 'active_duty' || profile.onboarding_status === 'active') redirect('/profile');
   if (profile.onboarding_status !== 'approved_rookie') redirect('/onboarding/screening');
 
   const { data: step2App } = await supabase
