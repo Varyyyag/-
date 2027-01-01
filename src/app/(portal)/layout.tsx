@@ -23,12 +23,12 @@ export default async function PortalLayout({
     .from('profiles')
     .select('*, ranks(*)')
     .eq('auth_user_id', user.id)
-    .single();
+    .maybeSingle();
 
   const profile = profileData as SoldierProfile | null;
 
   if (!profile) {
-    redirect('/login');
+    redirect('/auth/callback?sync=1');
   }
 
   if (profile.onboarding_status === 'blacklisted') {
@@ -52,7 +52,7 @@ export default async function PortalLayout({
   const { data: alertData } = await supabase
     .from('public_alert_status')
     .select('*')
-    .single();
+    .maybeSingle();
 
   const alertStatus = alertData as PublicAlertStatus | null;
 
