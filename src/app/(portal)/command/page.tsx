@@ -6,11 +6,14 @@ import { CommandCenter } from '@/components/command/CommandCenter';
 
 export default function CommandPage() {
   const [loading, setLoading] = useState(true);
-  const [currentUser, setCurrentUser] = useState<Record<string, any> | null>(null);
-  const [profiles, setProfiles] = useState<Record<string, any>[]>([]);
-  const [applications, setApplications] = useState<Record<string, any>[]>([]);
-  const [alertStatus, setAlertStatus] = useState<Record<string, any> | null>(null);
-  const [ranks, setRanks] = useState<Record<string, any>[]>([]);
+  const [currentProfile, setCurrentProfile] = useState<any>(null);
+  const [profiles, setProfiles] = useState<any[]>([]);
+  const [applications, setApplications] = useState<any[]>([]);
+  const [ranks, setRanks] = useState<any[]>([]);
+  const [alertStatus, setAlertStatus] = useState<any>(null);
+  const [disciplinary, setDisciplinary] = useState<any[]>([]);
+  const [complaints, setComplaints] = useState<any[]>([]);
+  const [reports, setReports] = useState<any[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -23,24 +26,39 @@ export default function CommandPage() {
 
       if (!user) return;
 
-      const [meRes, profRes, appRes, alertRes, ranksRes] = await Promise.all([
-        supabase.from('profiles').select('*').eq('auth_user_id', user.id).maybeSingle(),
-        supabase.from('profiles').select('*').order('rank_id', { ascending: false }),
-        supabase
-          .from('rookie_applications')
-          .select('*')
-          .order('created_at', { ascending: false }),
-        supabase.from('public_alert_status').select('*').maybeSingle(),
-        supabase.from('ranks').select('*').order('id', { ascending: true }),
-      ]);
+      const [myRes, profRes, appRes, rankRes, alertRes, discRes, compRes, repRes] =
+        await Promise.all([
+          supabase.from('profiles').select('*').eq('auth_user_id', user.id).maybeSingle(),
+          supabase.from('profiles').select('*').order('rank_id', { ascending: false }),
+          supabase
+            .from('rookie_applications')
+            .select('*, profiles(callsign, discord_username, discord_id)')
+            .order('created_at', { ascending: false }),
+          supabase.from('ranks').select('*').order('rank_order', { ascending: true }),
+          supabase.from('public_alert_status').select('*').maybeSingle(),
+          supabase
+            .from('disciplinary_records')
+            .select('*, profiles(callsign, department_code)')
+            .order('created_at', { ascending: false })
+            .limit(25),
+          supabase.from('isb_complaints').select('*').order('created_at', { ascending: false }).limit(25),
+          supabase
+            .from('reports')
+            .select('*, profiles(callsign, department_code)')
+            .order('created_at', { ascending: false })
+            .limit(25),
+        ]);
 
       if (!active) return;
 
-      setCurrentUser(meRes.data || null);
+      setCurrentProfile(myRes.data || null);
       setProfiles(profRes.data || []);
       setApplications(appRes.data || []);
+      setRanks(rankRes.data || []);
       setAlertStatus(alertRes.data || null);
-      setRanks(ranksRes.data || []);
+      setDisciplinary(discRes.data || []);
+      setComplaints(compRes.data || []);
+      setReports(repRes.data || []);
       setLoading(false);
     }
 
@@ -50,21 +68,24 @@ export default function CommandPage() {
     };
   }, []);
 
-  if (loading || !currentUser) {
+  if (loading || !currentProfile) {
     return (
       <div className="p-8 text-center font-mono text-xs uppercase tracking-widest text-[#C5A059]">
-        ИНИЦИАЛИЗАЦИЯ ПУЛЬТА УПРАВЛЕНИЯ ИГШ...
+        ЗАГРУЗКА ПУЛЬТА УПРАВЛЕНИЯ ИГШ...
       </div>
     );
   }
 
   return (
     <CommandCenter
-      currentUserProfile={currentUser}
+      currentProfile={currentProfile}
       initialProfiles={profiles}
       initialApplications={applications}
-      initialAlertStatus={alertStatus}
       ranks={ranks}
+      initialAlert={alertStatus}
+      initialDisciplinary={disciplinary}
+      initialComplaints={complaints}
+      initialReports={reports}
     />
   );
 }
