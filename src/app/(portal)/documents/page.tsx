@@ -4,8 +4,9 @@ import React, { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { DocumentsLibrary } from '@/components/documents/DocumentsLibrary';
 
-export default function DocumentsPage({ defaultCms = false }: { defaultCms?: boolean }) {
+export default function DocumentsPage() {
   const [loading, setLoading] = useState(true);
+  const [defaultCms, setDefaultCms] = useState(false);
   const [profile, setProfile] = useState<Record<string, any> | null>(null);
   const [docs, setDocs] = useState<any[]>([]);
   const [kbo, setKbo] = useState<any[]>([]);
@@ -16,6 +17,10 @@ export default function DocumentsPage({ defaultCms = false }: { defaultCms?: boo
 
   useEffect(() => {
     let active = true;
+
+    if (typeof window !== 'undefined' && window.location.search.includes('cms=1')) {
+      setDefaultCms(true);
+    }
 
     async function loadAll() {
       const supabase = createClient();
