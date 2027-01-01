@@ -14,7 +14,10 @@ export async function GET(request: Request) {
     await supabase.auth.exchangeCodeForSession(code);
 
   if (sessionError || !sessionData.user) {
-    return NextResponse.redirect(`${origin}/login?error=auth_failed`);
+    const reason = encodeURIComponent(sessionError?.message || 'no_user');
+    return NextResponse.redirect(
+      `${origin}/login?error=auth_failed&reason=${reason}`
+    );
   }
 
   const user = sessionData.user;
