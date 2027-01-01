@@ -15,6 +15,7 @@ import {
   AlertTriangle,
   Radio,
   Database,
+  Building2,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { createClient } from '@/lib/supabase/client';
@@ -48,6 +49,13 @@ export function PortalShell({
       label: 'Штаб и Строй',
       shortLabel: 'Штаб',
       icon: Users,
+      visible: true,
+    },
+    {
+      href: '/unit',
+      label: 'Контур соединения',
+      shortLabel: 'Соединение',
+      icon: Building2,
       visible: true,
     },
     {
@@ -331,7 +339,7 @@ export function PortalShell({
         <div
           className={clsx(
             'grid h-16',
-            navItems.length === 4 ? 'grid-cols-4' : 'grid-cols-3'
+            navItems.length === 5 ? 'grid-cols-5' : 'grid-cols-4'
           )}
         >
           {navItems.map((item) => {
@@ -343,12 +351,12 @@ export function PortalShell({
                 key={item.href}
                 href={item.href}
                 className={clsx(
-                  'relative flex flex-col items-center justify-center gap-1 text-[10px] font-semibold uppercase tracking-wider transition-colors active:scale-[0.95]',
+                  'relative flex flex-col items-center justify-center gap-1 text-[9px] font-semibold uppercase tracking-wider transition-colors active:scale-[0.95]',
                   active ? 'text-[#DFC07A]' : 'text-[#8E929B]'
                 )}
               >
                 {active && (
-                  <span className="absolute top-0 inset-x-3 h-[2px] bg-imperial-gold-grad" />
+                  <span className="absolute top-0 inset-x-2 h-[2px] bg-imperial-gold-grad" />
                 )}
                 <Icon
                   className={clsx(
@@ -357,7 +365,7 @@ export function PortalShell({
                   )}
                   strokeWidth={1.5}
                 />
-                <span className="truncate max-w-[76px]">{item.shortLabel}</span>
+                <span className="truncate max-w-[70px]">{item.shortLabel}</span>
               </Link>
             );
           })}
