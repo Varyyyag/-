@@ -22,9 +22,9 @@ export default function PortalLayout({
 
     const failTimer = setTimeout(() => {
       if (active && loading) {
-        setErrorMsg('Таймаут соединения с базой данных (4 сек). Нажмите кнопку ниже для сброса кэша браузера.');
+        setErrorMsg('Таймаут соединения с базой данных. Нажмите кнопку ниже для сброса кэша.');
       }
-    }, 4500);
+    }, 6000);
 
     async function initPortal() {
       try {
@@ -81,10 +81,21 @@ export default function PortalLayout({
           return;
         }
 
-        const { data: alertData } = await supabase
-          .from('public_alert_status')
-          .select('*')
-          .maybeSingle();
+        const [{ data: alertData }, { data: rankData }] = await Promise.all([
+          supabase.from('public_alert_status').select('*').maybeSingle(),
+          supabase
+            .from('ranks')
+            .select('*')
+            .eq('rank_order', Number(resolvedProfile.rank_id ?? 1))
+            .maybeSingle(),
+        ]);
+
+        if (rankData) {
+          (resolvedProfile as any).ranks = {
+            ...rankData,
+            title: rankData.name || rankData.title,
+          };
+        }
 
         clearTimeout(failTimer);
         if (active) {
