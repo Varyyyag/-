@@ -182,26 +182,33 @@ export function CommandCenter({
     await refreshData();
   };
 
-  const handleSavePersonnel = async (e: React.FormEvent) => {
+    const handleSavePersonnel = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedSoldierId) return;
+    if (!selectedSoldierId || !selectedSoldier) return;
     setBusy(true);
     setFeedback(null);
     const supabase = createClient();
 
+    const payload: Record<string, any> = {
+      callsign: editCallsign.trim() || null,
+      game_fio: editFio.trim() || null,
+      rank_id: Number(editRankId),
+      department_code: editDept,
+      attached_service: editAttached || null,
+      onboarding_status: editStatus,
+    };
+
+    if ('service_number' in selectedSoldier) payload.service_number = editServiceNum.trim() || null;
+    if ('personal_number' in selectedSoldier) payload.personal_number = editServiceNum.trim() || null;
+    if ('position_title' in selectedSoldier) payload.position_title = editPosition.trim() || null;
+    if ('position' in selectedSoldier) payload.position = editPosition.trim() || null;
+    if ('vus_code' in selectedSoldier) payload.vus_code = editPosition.trim() || null;
+    if ('operations_count' in selectedSoldier) payload.operations_count = Number(editOpsCount);
+    if ('ops_count' in selectedSoldier) payload.ops_count = Number(editOpsCount);
+
     const { error } = await supabase
       .from('profiles')
-      .update({
-        callsign: editCallsign.trim() || null,
-        game_fio: editFio.trim() || null,
-        service_number: editServiceNum.trim() || null,
-        rank_id: Number(editRankId),
-        department_code: editDept,
-        attached_service: editAttached || null,
-        position_title: editPosition.trim() || null,
-        operations_count: Number(editOpsCount),
-        onboarding_status: editStatus,
-      })
+      .update(payload)
       .eq('id', selectedSoldierId);
 
     if (error) {
