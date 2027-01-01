@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { createClient as createAdminClient } from '@supabase/supabase-js';
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -33,16 +32,10 @@ export async function GET(request: Request) {
 
   const discordAvatar = user.user_metadata?.avatar_url || null;
 
-  const adminSupabase = createAdminClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
-    { auth: { persistSession: false } }
-  );
-
   // 1. Проверка реестра ЧС Блока
   let isBlacklisted = false;
   if (discordId) {
-    const { data: banRows } = await adminSupabase
+    const { data: banRows } = await supabase
       .from('blacklist_registry')
       .select('id, is_permanent, expires_at')
       .eq('discord_id', discordId);
@@ -56,7 +49,7 @@ export async function GET(request: Request) {
   }
 
   // 2. Поиск существующего профиля по auth_user_id
-  const { data: existingByAuth } = await adminSupabase
+  const { data: existingByAuth } = await supabase
     .from('profiles')
     .select('id, onboarding_status')
     .eq('auth_user_id', user.id)
@@ -67,7 +60,7 @@ export async function GET(request: Request) {
       ? 'blacklisted'
       : existingByAuth.onboarding_status;
 
-    await adminSupabase
+    await supabase
       .from('profiles')
       .update({
         discord_username: discordUsername,
@@ -83,7 +76,7 @@ export async function GET(request: Request) {
 
   // 3. Поиск предзагруженного профиля по discord_id (Sync by Discord ID)
   if (discordId) {
-    const { data: preImportedProfile } = await adminSupabase
+    const { data: preImportedProfile } = await supabase
       .from('profiles')
       .select('id, onboarding_status')
       .eq('discord_id', discordId)
@@ -94,7 +87,7 @@ export async function GET(request: Request) {
         ? 'blacklisted'
         : preImportedProfile.onboarding_status;
 
-      await adminSupabase
+      await supabase
         .from('profiles')
         .update({
           auth_user_id: user.id,
@@ -113,7 +106,7 @@ export async function GET(request: Request) {
   // 4. Новый кандидат: создаём запись на Ступень 1 с rank_id = 1
   const initialStatus = isBlacklisted ? 'blacklisted' : 'pending_screening';
 
-  const { error: insertError } = await adminSupabase.from('profiles').insert({
+  const { error: insertError } = await supabase.from('profiles').insert({
     auth_user_id: user.id,
     discord_id: discordId || `unverified_${user.id}`,
     discord_username: discordUsername,
