@@ -32,7 +32,7 @@ export default function CommandPage() {
           supabase.from('profiles').select('*').order('rank_id', { ascending: false }),
           supabase
             .from('rookie_applications')
-            .select('*, profiles(callsign, discord_username, discord_id)')
+            .select('*')
             .order('created_at', { ascending: false }),
           supabase.from('ranks').select('*').order('rank_order', { ascending: true }),
           supabase.from('public_alert_status').select('*').maybeSingle(),
@@ -51,9 +51,15 @@ export default function CommandPage() {
 
       if (!active) return;
 
+      const profList = profRes.data || [];
+      const enrichedApps = (appRes.data || []).map((a: any) => ({
+        ...a,
+        profiles: profList.find((p: any) => p.id === (a.applicant_id || a.profile_id)) || null,
+      }));
+
       setCurrentProfile(myRes.data || null);
-      setProfiles(profRes.data || []);
-      setApplications(appRes.data || []);
+      setProfiles(profList);
+      setApplications(enrichedApps);
       setRanks(rankRes.data || []);
       setAlertStatus(alertRes.data || null);
       setDisciplinary(discRes.data || []);
