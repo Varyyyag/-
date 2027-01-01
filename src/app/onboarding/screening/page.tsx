@@ -16,7 +16,7 @@ export default function ScreeningPage() {
 
   const [age, setAge] = useState('');
   const [nationality, setNationality] = useState('');
-  const [ideology, setIdeology] = useState('Центрист');
+  const [ideology, setIdeology] = useState('');
   const [russiaAttitude, setRussiaAttitude] = useState('');
   const [pastClans, setPastClans] = useState('');
 
@@ -80,7 +80,7 @@ export default function ScreeningPage() {
         answers: {
           age: age.trim(),
           nationality: nationality.trim(),
-          ideology,
+          ideology: ideology.trim(),
           russia_attitude: russiaAttitude.trim(),
           past_clans: pastClans.trim(),
         },
@@ -152,7 +152,7 @@ export default function ScreeningPage() {
                   required
                   value={age}
                   onChange={(e) => setAge(e.target.value)}
-                  placeholder="Напр. 18 лет (ценз от 16 лет)"
+                  placeholder="Укажите возраст..."
                   className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
                 />
               </div>
@@ -175,15 +175,14 @@ export default function ScreeningPage() {
                 <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
                   3. ИДЕОЛОГИЧЕСКАЯ ПОЗИЦИЯ *
                 </label>
-                <select
+                <input
+                  type="text"
+                  required
                   value={ideology}
                   onChange={(e) => setIdeology(e.target.value)}
+                  placeholder="Кратко опишите ваши взгляды..."
                   className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                >
-                  <option value="Левый">Левый</option>
-                  <option value="Центрист">Центрист</option>
-                  <option value="Правый">Правый</option>
-                </select>
+                />
               </div>
 
               <div>
@@ -209,7 +208,7 @@ export default function ScreeningPage() {
                   required
                   value={pastClans}
                   onChange={(e) => setPastClans(e.target.value)}
-                  placeholder="Перечислите кланы по Harekat 2 и другим играм (или напишите «Нет»)..."
+                  placeholder="Перечислите кланы в Harekat 2, в которых пребывали"
                   className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] p-3 text-sm text-[#F2F2F2]"
                 />
               </div>
