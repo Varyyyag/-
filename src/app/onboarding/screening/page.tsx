@@ -1,20 +1,13 @@
-import React from 'react';
-import { redirect } from 'next/navigation';
-import { createClient } from '@/lib/supabase/server';
-import { ScreeningForm } from '@/components/onboarding/ScreeningForm';
+Проект ass-skipetr (ass-skipetr.vercel.app) создан, и прямо сейчас идёт сборка (справа виден синий кружок прогресса).
 
-export default async function ScreeningPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+Что сделать дальше:
 
-  if (!user) redirect('/login');
-
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('id, discord_username, onboarding_status')
-    .eq('auth_user_id', user.id)
-    .single();
-
-  if (!profile) redirect('/login');
+1. Дождись окончания сборки: нажми на карточку ass-skipetr, чтобы открыть страницу проекта и увидеть статус деплоя. Через 1–2 минуты статус сменится на Ready (или, если при сборке возникнет ошибка, откроются логи — просто пришли их скриншот).
+2. Пропиши домен в Supabase:
+	• Открой Supabase ➔ Authentication ➔ URL Configuration.
+	• В поле Site URL вставь https://vercel.app
+	• В Redirect URLs нажми Add URL, вставь https://vercel.app и нажми Save.
+3. Проверь вход на сайт:
+	• Открой в браузере https://vercel.app, нажми «АВТОРИЗАЦИЯ ЧЕРЕЗ DISCORD» и войди под своим аккаунтом (Север // ИГШ-001).
+	• В Safari нажми «Поделиться» ➔ «На экран „Домой“», чтобы установить АСС «СКИПЕТР» как PWA-приложение.
+Нажми на карточку ass-skipetr на экране Vercel и напиши, когда появится статус Ready (или пришли скриншот, если сборка выдаст предупреждение).
