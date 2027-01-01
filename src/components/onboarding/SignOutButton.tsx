@@ -1,23 +1,17 @@
 'use client';
 
-import React from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-      onClick={handleLogout}
-      className="flex w-full items-center justify-center gap-2 rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#8E929B] transition-colors hover:border-[#E74C3C]/50 hover:text-[#E74C3C] active:scale-[0.98]"
-    >
-      <LogOut className="h-3.5 w-3.5" strokeWidth={1.5} />
-      <span>ЗАВЕРШИТЬ СЕССИЮ DISCORD</span>
-    </button>
-  );
-}
 import { LogOut } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 
 export function SignOutButton() {
   const router = useRouter();
+  const supabase = createClient();
+  const [loading, setLoading] = useState(false);
 
-  const handleLogout = async () => {
-    const supabase = createClient();
+  const handleSignOut = async () => {
+    setLoading(true);
     await supabase.auth.signOut();
     router.push('/login');
     router.refresh();
@@ -26,3 +20,12 @@ export function SignOutButton() {
   return (
     <button
       type="button"
+      onClick={handleSignOut}
+      disabled={loading}
+      className="inline-flex items-center gap-2 border border-white/15 hover:border-[#A63A3A] bg-[#0D0F12] px-3 py-2 text-xs font-mono uppercase tracking-wider text-[#9A9890] hover:text-[#E06C6C] rounded-sm transition-colors disabled:opacity-50"
+    >
+      <LogOut className="h-3.5 w-3.5" />
+      <span>{loading ? 'ВЫХОД...' : 'ЗАВЕРШИТЬ СЕССИЮ'}</span>
+    </button>
+  );
+}
