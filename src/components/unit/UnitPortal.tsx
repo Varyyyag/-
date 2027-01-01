@@ -274,17 +274,25 @@ setBusy(true);
 setMsg(null);
 const kindTitle =
 repKind === 'join'
-? РАПОРТ НА ВСТУПЛЕНИЕ В ${unitMeta.subLabel.toUpperCase()}
+? 'РАПОРТ НА ВСТУПЛЕНИЕ В ' + unitMeta.subLabel.toUpperCase()
 : repKind === 'transfer'
-? РАПОРТ НА ПЕРЕВОД МЕЖДУ ${unitMeta.subLabel.toUpperCase()}АМИ
+? 'РАПОРТ НА ПЕРЕВОД МЕЖДУ ' + unitMeta.subLabel.toUpperCase() + 'АМИ'
 : 'РАПОРТ НА ПОЛУЧЕНИЕ ДОЛЖНОСТИ';
+const roleKey =
+repKind === 'role'
+? 'Желаемая должность'
+: 'Подразделение (' + unitMeta.subLabel + ')';
+const reasonKey =
+repKind === 'transfer' ? 'Причина перевода' : 'Личностные качества';
 const payload: Record<string, any> = {
 Ник: profile.discord_username || '—',
 Позывной: profile.callsign || '—',
-...(repKind === 'transfer' ? { 'Откуда': fromSubunit } : {}),
-[repKind === 'role' ? 'Желаемая должность' : Подразделение (${unitMeta.subLabel})]: targetSubunit,
-[repKind === 'transfer' ? 'Причина перевода' : 'Личностные качества']: qualitiesOrReason.trim(),
-...(unitData.requiresVusOnReport && repKind !== 'role' ? { 'Наличие ВУС': hasVusAnswer } : {}),
+...(repKind === 'transfer' ? { Откуда: fromSubunit } : {}),
+[roleKey]: targetSubunit,
+[reasonKey]: qualitiesOrReason.trim(),
+...(unitData.requiresVusOnReport && repKind !== 'role'
+? { 'Наличие ВУС': hasVusAnswer }
+: {}),
 };
 const supabase = createClient();
 const { data, error } = await supabase
@@ -301,7 +309,7 @@ status: 'pending',
 if (!error && data) {
 setReports((prev) => [data, ...prev]);
 setQualitiesOrReason('');
-setMsg(${kindTitle} отправлен командованию ${selectedUnit}.);
+setMsg(kindTitle + ' отправлен командованию ' + selectedUnit + '.');
 }
 setBusy(false);
 };
@@ -329,7 +337,11 @@ return (
 {allowedCodes.length > 1 && (
 {ALL_UNITS.filter((u) => allowedCodes.includes(u.code)).map((u) => (
 handleUnitChange(u.code)}
-className={shrink-0 rounded-[4px] border px-3.5 py-2 uppercase transition-colors ${ selectedUnit === u.code ? 'border-[#C5A059] bg-[#C5A059] text-[#121316] font-bold' : 'border-[#C5A059]/25 bg-[#181A1F] text-[#DFC07A] hover:border-[#C5A059]/60' }}
+className={
+selectedUnit === u.code
+? 'shrink-0 rounded-[4px] border px-3.5 py-2 uppercase transition-colors border-[#C5A059] bg-[#C5A059] text-[#121316] font-bold'
+: 'shrink-0 rounded-[4px] border px-3.5 py-2 uppercase transition-colors border-[#C5A059]/25 bg-[#181A1F] text-[#DFC07A] hover:border-[#C5A059]/60'
+}
 >
 {u.code}
 ))}
@@ -341,15 +353,27 @@ className={shrink-0 rounded-[4px] border px-3.5 py-2 uppercase transition-colors
 {unitMeta.name}
 ШТАТ: {unitMembers.length} ЧЕЛ.
 setInnerTab('roster')}
-className={py-2.5 px-2 rounded-[4px] border uppercase flex items-center justify-center gap-1.5 ${ innerTab === 'roster' ? 'border-[#C5A059] bg-[#1E2128] text-[#DFC07A] font-bold' : 'border-[#C5A059]/15 bg-[#121316] text-[#8E929B]' }}
+className={
+innerTab === 'roster'
+? 'py-2.5 px-2 rounded-[4px] border uppercase flex items-center justify-center gap-1.5 border-[#C5A059] bg-[#1E2128] text-[#DFC07A] font-bold'
+: 'py-2.5 px-2 rounded-[4px] border uppercase flex items-center justify-center gap-1.5 border-[#C5A059]/15 bg-[#121316] text-[#8E929B]'
+}
 >
 ШТАТ И ОТДЕЛЫ
 setInnerTab('reports')}
-className={py-2.5 px-2 rounded-[4px] border uppercase flex items-center justify-center gap-1.5 ${ innerTab === 'reports' ? 'border-[#C5A059] bg-[#1E2128] text-[#DFC07A] font-bold' : 'border-[#C5A059]/15 bg-[#121316] text-[#8E929B]' }}
+className={
+innerTab === 'reports'
+? 'py-2.5 px-2 rounded-[4px] border uppercase flex items-center justify-center gap-1.5 border-[#C5A059] bg-[#1E2128] text-[#DFC07A] font-bold'
+: 'py-2.5 px-2 rounded-[4px] border uppercase flex items-center justify-center gap-1.5 border-[#C5A059]/15 bg-[#121316] text-[#8E929B]'
+}
 >
 РАПОРТЫ ({currentUnitReports.filter((r) => r.status === 'pending').length})
 setInnerTab('handbook')}
-className={py-2.5 px-2 rounded-[4px] border uppercase flex items-center justify-center gap-1.5 ${ innerTab === 'handbook' ? 'border-[#C5A059] bg-[#1E2128] text-[#DFC07A] font-bold' : 'border-[#C5A059]/15 bg-[#121316] text-[#8E929B]' }}
+className={
+innerTab === 'handbook'
+? 'py-2.5 px-2 rounded-[4px] border uppercase flex items-center justify-center gap-1.5 border-[#C5A059] bg-[#1E2128] text-[#DFC07A] font-bold'
+: 'py-2.5 px-2 rounded-[4px] border uppercase flex items-center justify-center gap-1.5 border-[#C5A059]/15 bg-[#121316] text-[#8E929B]'
+}
 >
 БАЗА ЗНАНИЙ
 {msg && (
@@ -378,15 +402,27 @@ className={py-2.5 px-2 rounded-[4px] border uppercase flex items-center justify-
 )}
 {innerTab === 'reports' && (
 setRepKind('join')}
-className={py-2 rounded-[4px] border uppercase ${ repKind === 'join' ? 'border-[#C5A059] bg-[#C5A059] text-[#121316] font-bold' : 'border-white/10 bg-[#121316] text-[#8E929B]' }}
+className={
+repKind === 'join'
+? 'py-2 rounded-[4px] border uppercase border-[#C5A059] bg-[#C5A059] text-[#121316] font-bold'
+: 'py-2 rounded-[4px] border uppercase border-white/10 bg-[#121316] text-[#8E929B]'
+}
 >
 ВСТУПЛЕНИЕ
 setRepKind('transfer')}
-className={py-2 rounded-[4px] border uppercase ${ repKind === 'transfer' ? 'border-[#C5A059] bg-[#C5A059] text-[#121316] font-bold' : 'border-white/10 bg-[#121316] text-[#8E929B]' }}
+className={
+repKind === 'transfer'
+? 'py-2 rounded-[4px] border uppercase border-[#C5A059] bg-[#C5A059] text-[#121316] font-bold'
+: 'py-2 rounded-[4px] border uppercase border-white/10 bg-[#121316] text-[#8E929B]'
+}
 >
 ПЕРЕВОД
 setRepKind('role')}
-className={py-2 rounded-[4px] border uppercase ${ repKind === 'role' ? 'border-[#C5A059] bg-[#C5A059] text-[#121316] font-bold' : 'border-white/10 bg-[#121316] text-[#8E929B]' }}
+className={
+repKind === 'role'
+? 'py-2 rounded-[4px] border uppercase border-[#C5A059] bg-[#C5A059] text-[#121316] font-bold'
+: 'py-2 rounded-[4px] border uppercase border-white/10 bg-[#121316] text-[#8E929B]'
+}
 >
 ДОЛЖНОСТЬ
 {repKind === 'transfer' && (
@@ -400,7 +436,7 @@ className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-
 )}
 {repKind === 'role'
 ? 'ЖЕЛАЕМАЯ ДОЛЖНОСТЬ (ОСНОВНАЯ / 1 ДОПОЛНИТЕЛЬНАЯ) *'
-: ЖЕЛАЕМОЕ ПОДРАЗДЕЛЕНИЕ (${unitMeta.subLabel.toUpperCase()}) *}
+: 'ЖЕЛАЕМОЕ ПОДРАЗДЕЛЕНИЕ (' + unitMeta.subLabel.toUpperCase() + ') *'}
 {repKind === 'role' ? (
 setTargetSubunit(e.target.value)}
 placeholder="Напр.: Медик, Оператор дронов, Командир..."
