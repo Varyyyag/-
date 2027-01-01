@@ -32,7 +32,7 @@ export default async function ScreeningPage() {
     redirect('/onboarding/register');
   }
 
-  if (profile.onboarding_status === 'active_member') {
+  if (profile.onboarding_status === 'active_duty' || profile.onboarding_status === 'active_member') {
     redirect('/profile');
   }
 
