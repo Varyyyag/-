@@ -3,11 +3,8 @@
 import React, { useMemo, useState } from 'react';
 import {
   ShieldAlert,
-  UserCheck,
   Award,
   Radio,
-  CheckCircle2,
-  XCircle,
   Save,
   Scale,
   GraduationCap,
@@ -18,14 +15,16 @@ import { createClient } from '@/lib/supabase/client';
 import { TacticalCard } from '@/components/ui/TacticalCard';
 
 interface CommandCenterProps {
-  currentProfile: Record<string, any>;
+  currentProfile?: Record<string, any>;
+  currentUserProfile?: Record<string, any>;
   initialProfiles: Record<string, any>[];
   initialApplications: Record<string, any>[];
-  ranks: Record<string, any>[];
-  initialAlert: Record<string, any> | null;
-  initialDisciplinary: Record<string, any>[];
-  initialComplaints: Record<string, any>[];
-  initialReports: Record<string, any>[];
+  ranks?: Record<string, any>[];
+  initialAlert?: Record<string, any> | null;
+  initialAlertStatus?: Record<string, any> | null;
+  initialDisciplinary?: Record<string, any>[];
+  initialComplaints?: Record<string, any>[];
+  initialReports?: Record<string, any>[];
 }
 
 const DEPT_ROLES_CATALOG: Record<string, string[]> = {
@@ -122,7 +121,6 @@ const POSITIONAL_AUTO_TIER: Record<string, number> = {
 };
 
 const TACTICAL_SLOT_CODES = [
-  '',
   'П-1', 'П-2', 'П-3',
   'Т-1', 'Т-2', 'Т-3', 'Т-4', 'Т-5', 'Т-6',
   'А-1', 'А-2', 'А-3', 'А-4', 'А-5', 'А-6',
@@ -200,15 +198,20 @@ const AWARDS_CATALOG = [
 ];
 
 export function CommandCenter({
-  currentProfile,
+  currentProfile: propCurrentProfile,
+  currentUserProfile,
   initialProfiles,
   initialApplications,
-  ranks,
-  initialAlert,
-  initialDisciplinary,
-  initialComplaints,
-  initialReports,
+  ranks = [],
+  initialAlert = null,
+  initialAlertStatus = null,
+  initialDisciplinary = [],
+  initialComplaints = [],
+  initialReports = [],
 }: CommandCenterProps) {
+  const activeActor = propCurrentProfile || currentUserProfile || {};
+  const activeAlertObj = initialAlert || initialAlertStatus || null;
+
   const [terminal, setTerminal] = useState<'asu' | 'asb' | 'asi' | 'alert'>('asu');
   const [asuSubTab, setAsuSubTab] = useState<'apps' | 'personnel' | 'import' | 'awards'>('personnel');
   const [asbSubTab, setAsbSubTab] = useState<'issue' | 'cases' | 'complaints'>('issue');
@@ -241,7 +244,6 @@ export function CommandCenter({
   const [editPosition, setEditPosition] = useState(
     selectedSoldier?.position || selectedSoldier?.position_title || ''
   );
-  const [editSubUnit, setEditSubUnit] = useState(selectedSoldier?.sub_unit || '');
   const [editSquadUnit, setEditSquadUnit] = useState(selectedSoldier?.squad_unit || '');
   const [editOpsCount, setEditOpsCount] = useState<number>(
     Number(selectedSoldier?.operations_count ?? selectedSoldier?.ops_count ?? 0)
@@ -284,20 +286,20 @@ export function CommandCenter({
 
   // Режим готовности
   const [alertLevel, setAlertLevel] = useState(
-    initialAlert?.alert_level || initialAlert?.status || 'ПОВСЕДНЕВНЫЙ'
+    activeAlertObj?.alert_level || activeAlertObj?.status || 'ПОВСЕДНЕВНЫЙ'
   );
-  const [alertMessage, setAlertMessage] = useState(initialAlert?.message || '');
+  const [alertMessage, setAlertMessage] = useState(activeAlertObj?.message || '');
 
   const isHighCommand =
-    Boolean(currentProfile.is_cms_admin) ||
-    currentProfile.department_code === 'ИГШ' ||
-    Number(currentProfile.rank_id ?? 0) >= 9;
+    Boolean(activeActor.is_cms_admin) ||
+    activeActor.department_code === 'ИГШ' ||
+    Number(activeActor.rank_id ?? 0) >= 9;
 
-  const canAccessAsb = isHighCommand || currentProfile.department_code === 'ИСБ';
+  const canAccessAsb = isHighCommand || activeActor.department_code === 'ИСБ';
   const canAccessAsi =
     isHighCommand ||
-    currentProfile.department_code === 'ИСИ' ||
-    currentProfile.attached_service === 'ИСИ';
+    activeActor.department_code === 'ИСИ' ||
+    activeActor.attached_service === 'ИСИ';
 
   const handleSelectSoldier = (id: string) => {
     setSelectedSoldierId(id);
@@ -310,7 +312,6 @@ export function CommandCenter({
       setEditDept(s.department_code || 'ИСК');
       setEditAttached(s.attached_service || '');
       setEditPosition(s.position || s.position_title || '');
-      setEditSubUnit(s.sub_unit || '');
       setEditSquadUnit(s.squad_unit || '');
       setEditOpsCount(Number(s.operations_count ?? s.ops_count ?? 0));
       setEditStatus(s.onboarding_status || 'active_duty');
@@ -322,10 +323,21 @@ export function CommandCenter({
     const supabase = createClient();
     const [profRes, appRes, discRes, compRes, repRes] = await Promise.all([
       supabase.from('profiles').select('*').order('rank_id', { ascending: false }),
-      supabase.from('rookie_applications').select('*, profiles(callsign, discord_username, discord_id)').order('created_at', { ascending: false }),
-      supabase.from('disciplinary_records').select('*, profiles(callsign, department_code)').order('created_at', { ascending: false }).limit(25),
+      supabase
+        .from('rookie_applications')
+        .select('*, profiles(callsign, discord_username, discord_id)')
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('disciplinary_records')
+        .select('*, profiles(callsign, department_code)')
+        .order('created_at', { ascending: false })
+        .limit(25),
       supabase.from('isb_complaints').select('*').order('created_at', { ascending: false }).limit(25),
-      supabase.from('reports').select('*, profiles(callsign, department_code)').order('created_at', { ascending: false }).limit(25),
+      supabase
+        .from('reports')
+        .select('*, profiles(callsign, department_code)')
+        .order('created_at', { ascending: false })
+        .limit(25),
     ]);
     if (profRes.data) setProfiles(profRes.data);
     if (appRes.data) setApplications(appRes.data);
@@ -342,7 +354,7 @@ export function CommandCenter({
 
     await supabase
       .from('rookie_applications')
-      .update({ status: decision, reviewed_by: currentProfile.id })
+      .update({ status: decision, reviewed_by: activeActor.id })
       .eq('id', app.id);
 
     if (decision === 'approved') {
@@ -372,7 +384,7 @@ export function CommandCenter({
     const supabase = createClient();
     await supabase
       .from('reports')
-      .update({ status: decision, reviewed_by: currentProfile.id })
+      .update({ status: decision, reviewed_by: activeActor.id })
       .eq('id', rep.id);
     setFeedback({
       type: 'ok',
@@ -382,7 +394,7 @@ export function CommandCenter({
     setBusy(false);
   };
 
-  // 2. АСУ: Кадровый приказ (с проверками конфликта интересов ИСИ и взысканий)
+  // 2. АСУ: Кадровый приказ
   const handleSavePersonnel = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSoldierId || !selectedSoldier) return;
@@ -431,7 +443,6 @@ export function CommandCenter({
     if ('personal_number' in selectedSoldier) payload.personal_number = editServiceNum.trim() || null;
     if ('position' in selectedSoldier) payload.position = editPosition.trim() || null;
     if ('position_title' in selectedSoldier) payload.position_title = editPosition.trim() || null;
-    if ('sub_unit' in selectedSoldier) payload.sub_unit = editSubUnit.trim() || null;
     if ('squad_unit' in selectedSoldier) payload.squad_unit = editSquadUnit.trim() || null;
     if ('operations_count' in selectedSoldier) payload.operations_count = Number(editOpsCount);
     if ('ops_count' in selectedSoldier) payload.ops_count = Number(editOpsCount);
@@ -494,7 +505,7 @@ export function CommandCenter({
       profile_id: selectedSoldierId,
       title: awardTitle,
       reason: awardReason.trim() || null,
-      awarded_by: currentProfile.id,
+      awarded_by: activeActor.id,
     });
     if (error) {
       setFeedback({ type: 'err', text: error.message });
@@ -528,7 +539,7 @@ export function CommandCenter({
       description: `${asbArticle}. ${asbNarrative.trim()}${
         asbWorkoff !== '[Не назначена]' ? ` | Отработка (7 сут.): ${asbWorkoff}` : ''
       }`,
-      issued_by: currentProfile.id,
+      issued_by: activeActor.id,
       is_active: true,
     });
 
@@ -596,7 +607,7 @@ export function CommandCenter({
       await supabase.from('soldier_certificates').insert({
         profile_id: cadet.id,
         title: `Сертификат ${asiProgram} (${asiTheoryScore}%) — ${asiAssignedVus}`,
-        issued_by: currentProfile.id,
+        issued_by: activeActor.id,
       });
 
       const curVus: string[] = Array.isArray(cadet.vus_list) ? cadet.vus_list : [];
@@ -628,7 +639,7 @@ export function CommandCenter({
     setBusy(true);
     const supabase = createClient();
     await supabase.from('audit_logs').insert({
-      actor_id: currentProfile.id,
+      actor_id: activeActor.id,
       action_type: 'ASI_OOLS_DRILL',
       details: `Учение ООЛС (${drillForces}): ${drillTopic} — Оценка: ${drillRating}. ${drillNotes}`,
     });
@@ -863,16 +874,20 @@ export function CommandCenter({
                       onChange={(e) => setEditRankId(Number(e.target.value))}
                       className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#DFC07A]"
                     >
-                      {ranks
-                        .filter((r) => Number(r.rank_order ?? r.id) > 0)
-                        .map((r) => {
-                          const orderVal = Number(r.rank_order ?? r.id);
-                          return (
-                            <option key={r.id} value={orderVal}>
-                              {r.name || r.title} ({orderVal})
-                            </option>
-                          );
-                        })}
+                      {ranks.filter((r) => Number(r.rank_order ?? r.id) > 0).length > 0 ? (
+                        ranks
+                          .filter((r) => Number(r.rank_order ?? r.id) > 0)
+                          .map((r) => {
+                            const orderVal = Number(r.rank_order ?? r.id);
+                            return (
+                              <option key={r.id} value={orderVal}>
+                                {r.name || r.title} ({orderVal})
+                              </option>
+                            );
+                          })
+                      ) : (
+                        <option value={editRankId}>Ранг: {editRankId}</option>
+                      )}
                     </select>
                   </div>
 
@@ -937,7 +952,7 @@ export function CommandCenter({
                       className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
                     >
                       <option value="">[Не закреплена]</option>
-                      {TACTICAL_SLOT_CODES.filter(Boolean).map((code) => (
+                      {TACTICAL_SLOT_CODES.map((code) => (
                         <option key={code} value={code}>{code}</option>
                       ))}
                     </select>
