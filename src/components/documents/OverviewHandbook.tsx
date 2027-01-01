@@ -43,14 +43,14 @@ const DEFAULT_RECRUITMENT = [
 ];
 
 const HIGH_COMMAND_POSTS = [
-  { role: 'Главнокомандующий объединения', dept: 'ИГШ', fallbackCallsign: 'Север', fallbackFio: 'Войсковой Владимир Викторович', fallbackNick: 'genocide', date: '01.07.25' },
-  { role: 'Начальник Генерального Штаба', dept: 'ИГШ', fallbackCallsign: 'Север', fallbackFio: 'Войсковой Владимир Викторович', fallbackNick: 'genocide', date: '01.01.25' },
-  { role: 'Командующий сухопутного корпуса', dept: 'ИСК', fallbackCallsign: 'Барс', fallbackFio: 'Кузнецов Михаил Сергеевич', fallbackNick: 'barcc', date: '12.12.26' },
-  { role: 'Командующий воздушного корпуса', dept: 'ИВК', fallbackCallsign: '—', fallbackFio: 'Вакантно', fallbackNick: '—', date: '—' },
-  { role: 'Командующий специального корпуса', dept: 'ИСпК', fallbackCallsign: 'Север', fallbackFio: 'Войсковой Владимир Викторович', fallbackNick: 'genocide', date: '01.01.25' },
-  { role: 'Начальник службы безопасности', dept: 'ИСБ', fallbackCallsign: '—', fallbackFio: 'Вакантно', fallbackNick: '—', date: '—' },
-  { role: 'Начальник службы инструктирования', dept: 'ИСИ', fallbackCallsign: '—', fallbackFio: 'Вакантно', fallbackNick: '—', date: '—' },
-  { role: 'Начальник службы обеспечения', dept: 'ИСО', fallbackCallsign: '—', fallbackFio: 'Вакантно', fallbackNick: '—', date: '—' },
+  { role: 'Главнокомандующий', displayRole: 'Главнокомандующий объединения', dept: 'ИГШ' },
+  { role: 'Начальник ИГШ', displayRole: 'Начальник Генерального Штаба', dept: 'ИГШ' },
+  { role: 'Командующий ИСК', displayRole: 'Командующий сухопутного корпуса', dept: 'ИСК' },
+  { role: 'Командующий ИВК', displayRole: 'Командующий воздушного корпуса', dept: 'ИВК' },
+  { role: 'Командующий ИСпК', displayRole: 'Командующий специального корпуса', dept: 'ИСпК' },
+  { role: 'Начальник ИСБ', displayRole: 'Начальник службы безопасности', dept: 'ИСБ' },
+  { role: 'Начальник ИСИ', displayRole: 'Начальник службы инструктирования', dept: 'ИСИ' },
+  { role: 'Начальник ИСО', displayRole: 'Начальник службы обеспечения', dept: 'ИСО' },
 ];
 
 const FORMATIONS_INFO = [
@@ -262,38 +262,49 @@ export function OverviewHandbook({
       )}
 
       {subTab === 'command' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {HIGH_COMMAND_POSTS.map((post) => {
-            const liveOfficer = allProfiles.find(
-              (p) =>
-                String(p.position || p.position_title || '').toLowerCase() ===
-                post.role.toLowerCase()
-            );
-            const callsign = liveOfficer?.callsign || post.fallbackCallsign;
-            const fio = liveOfficer?.game_fio || post.fallbackFio;
-            const isVacant = callsign === '—';
+        <div className="space-y-3">
+          <TacticalCard className="p-3.5 border-[#C5A059]/25 font-mono text-[11px] text-[#8E929B]">
+            Список формируется автоматически на основании назначений в «Пульте управления» ([АСУ] Кадры).
+          </TacticalCard>
 
-            return (
-              <TacticalCard key={post.role} className="p-4 space-y-1.5">
-                <div className="flex items-center justify-between font-mono text-[10px]">
-                  <span className="text-[#C5A059] font-bold flex items-center gap-1.5">
-                    <Crown className="h-3.5 w-3.5" />
-                    {post.dept}
-                  </span>
-                  <span className="text-[#8E929B]">ПОСТАНОВКА: {post.date}</span>
-                </div>
-                <div className="text-xs font-bold uppercase text-[#DFC07A]">{post.role}</div>
-                <div className="text-sm font-bold text-[#F2F2F2]">
-                  {isVacant ? 'Вакантно' : `Позывной: ${callsign}`}
-                </div>
-                {!isVacant && (
-                  <div className="text-xs text-[#8E929B]">
-                    ФИО: {fio} • Ник: {liveOfficer?.discord_username || post.fallbackNick}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {HIGH_COMMAND_POSTS.map((post) => {
+              const liveOfficer = allProfiles.find((p) => {
+                const pos = String(p.position || p.position_title || '').trim().toLowerCase();
+                return (
+                  pos === post.role.toLowerCase() ||
+                  pos === post.displayRole.toLowerCase()
+                );
+              });
+
+              const isVacant = !liveOfficer;
+              const appointedDate = liveOfficer?.rank_assigned_at || liveOfficer?.created_at;
+              const formattedDate = appointedDate
+                ? new Date(appointedDate).toLocaleDateString('ru-RU')
+                : '—';
+
+              return (
+                <TacticalCard key={post.role} className="p-4 space-y-1.5">
+                  <div className="flex items-center justify-between font-mono text-[10px]">
+                    <span className="text-[#C5A059] font-bold flex items-center gap-1.5">
+                      <Crown className="h-3.5 w-3.5" />
+                      {post.dept}
+                    </span>
+                    <span className="text-[#8E929B]">ПОСТАНОВКА: {formattedDate}</span>
                   </div>
-                )}
-              </TacticalCard>
-            );
-          })}
+                  <div className="text-xs font-bold uppercase text-[#DFC07A]">{post.displayRole}</div>
+                  <div className={`text-sm font-bold ${isVacant ? 'text-[#8E929B]' : 'text-[#F2F2F2]'}`}>
+                    {isVacant ? 'Вакантно' : `Позывной: ${liveOfficer.callsign}`}
+                  </div>
+                  {!isVacant && (
+                    <div className="text-xs text-[#8E929B]">
+                      ФИО: {liveOfficer.game_fio || '—'} • Ник: {liveOfficer.discord_username || '—'}
+                    </div>
+                  )}
+                </TacticalCard>
+              );
+            })}
+          </div>
         </div>
       )}
 
