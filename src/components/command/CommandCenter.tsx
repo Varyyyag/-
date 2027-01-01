@@ -58,7 +58,7 @@ export function CommandCenter({
   const [editDept, setEditDept] = useState<string>(selectedSoldier?.department_code || 'ИСК');
   const [editAttached, setEditAttached] = useState<string>(selectedSoldier?.attached_service || '');
   const [editPosition, setEditPosition] = useState<string>(
-    selectedSoldier?.position_title || selectedSoldier?.vus_code || ''
+    selectedSoldier?.position_title || selectedSoldier?.position || selectedSoldier?.vus_code || ''
   );
   const [editOpsCount, setEditOpsCount] = useState<number>(
     Number(selectedSoldier?.operations_count ?? selectedSoldier?.ops_count ?? 0)
@@ -112,7 +112,7 @@ export function CommandCenter({
       setEditRankId(Number(s.rank_id ?? 1));
       setEditDept(s.department_code || 'ИСК');
       setEditAttached(s.attached_service || '');
-      setEditPosition(s.position_title || s.vus_code || '');
+      setEditPosition(s.position_title || s.position || s.vus_code || '');
       setEditOpsCount(Number(s.operations_count ?? s.ops_count ?? 0));
       setEditStatus(s.onboarding_status || 'active_duty');
     }
@@ -182,7 +182,7 @@ export function CommandCenter({
     await refreshData();
   };
 
-    const handleSavePersonnel = async (e: React.FormEvent) => {
+  const handleSavePersonnel = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSoldierId || !selectedSoldier) return;
     setBusy(true);
@@ -313,6 +313,7 @@ export function CommandCenter({
   };
 
   const pendingApps = applications.filter((a) => a.status === 'pending');
+  const validRanks = ranks.filter((r) => Number(r.rank_order ?? r.id) > 0);
 
   return (
     <div className="space-y-5">
@@ -502,7 +503,7 @@ export function CommandCenter({
               >
                 {profiles.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.callsign || p.discord_username || 'Без позывного'} ({p.department_code || '—'} // ID ранга {p.rank_id ?? 0})
+                    {p.callsign || p.discord_username || 'Без позывного'} ({p.department_code || '—'} // Ранг {p.rank_id ?? 0})
                   </option>
                 ))}
               </select>
@@ -540,20 +541,23 @@ export function CommandCenter({
               </div>
 
               <div>
-                <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">ЗВАНИЕ (ИЗ БД)</label>
+                <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">ВОИНСКОЕ ЗВАНИЕ</label>
                 <select
                   value={editRankId}
                   onChange={(e) => setEditRankId(Number(e.target.value))}
                   className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#DFC07A]"
                 >
-                  {ranks.length > 0 ? (
-                    ranks.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.title || r.name || `Ранг ${r.id}`} ({r.id})
-                      </option>
-                    ))
+                  {validRanks.length > 0 ? (
+                    validRanks.map((r) => {
+                      const orderVal = Number(r.rank_order ?? r.id);
+                      return (
+                        <option key={r.id} value={orderVal}>
+                          {r.name || r.title} ({orderVal})
+                        </option>
+                      );
+                    })
                   ) : (
-                    <option value={editRankId}>Ранг ID: {editRankId}</option>
+                    <option value={editRankId}>Ранг: {editRankId}</option>
                   )}
                 </select>
               </div>
