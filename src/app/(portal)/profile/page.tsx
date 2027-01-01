@@ -2,12 +2,12 @@
 
 import React, { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { MilpacDashboard, type RankInfo } from '@/components/milpac/MilpacDashboard';
+import { MilpacDashboard } from '@/components/profile/MilpacDashboard';
 
 export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<Record<string, any> | null>(null);
-  const [ranks, setRanks] = useState<RankInfo[]>([]);
+  const [rankInfo, setRankInfo] = useState<Record<string, any> | null>(null);
   const [awards, setAwards] = useState<Record<string, any>[]>([]);
   const [certificates, setCertificates] = useState<Record<string, any>[]>([]);
   const [disciplinary, setDisciplinary] = useState<Record<string, any>[]>([]);
@@ -15,7 +15,7 @@ export default function ProfilePage() {
   useEffect(() => {
     let active = true;
 
-    async function loadFullMilpac() {
+    async function loadMilpac() {
       const supabase = createClient();
       const {
         data: { user },
@@ -31,8 +31,10 @@ export default function ProfilePage() {
 
       if (!prof || !active) return;
 
-      const [ranksRes, awardsRes, certsRes, discRes] = await Promise.all([
-        supabase.from('ranks').select('*').order('id', { ascending: true }),
+      const rankVal = Number(prof.rank_id ?? 1);
+
+      const [rankRes, awardsRes, certsRes, discRes] = await Promise.all([
+        supabase.from('ranks').select('*').eq('rank_order', rankVal).maybeSingle(),
         supabase
           .from('soldier_awards')
           .select('*')
@@ -52,15 +54,19 @@ export default function ProfilePage() {
 
       if (!active) return;
 
+      const resolvedRank = rankRes.data
+        ? { ...rankRes.data, title: rankRes.data.name || rankRes.data.title }
+        : { title: 'Генерал-майор' };
+
       setProfile(prof);
-      setRanks((ranksRes.data as RankInfo[]) || []);
+      setRankInfo(resolvedRank);
       setAwards(awardsRes.data || []);
       setCertificates(certsRes.data || []);
       setDisciplinary(discRes.data || []);
       setLoading(false);
     }
 
-    loadFullMilpac();
+    loadMilpac();
     return () => {
       active = false;
     };
@@ -77,7 +83,7 @@ export default function ProfilePage() {
   return (
     <MilpacDashboard
       profile={profile}
-      ranks={ranks}
+      rankInfo={rankInfo}
       awards={awards}
       certificates={certificates}
       disciplinary={disciplinary}
