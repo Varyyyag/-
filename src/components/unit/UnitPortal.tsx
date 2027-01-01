@@ -14,6 +14,9 @@ import {
   ShieldAlert,
   Copy,
   Check,
+  ExternalLink,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { TacticalCard } from '@/components/ui/TacticalCard';
@@ -26,6 +29,7 @@ interface UnitPortalProps {
   initialDirectives: Record<string, any>[];
   initialIspkOps: Record<string, any>[];
   certificates: Record<string, any>[];
+  initialUnitDocs: Record<string, any>[];
 }
 
 const ALL_UNITS = [
@@ -231,6 +235,7 @@ export function UnitPortal({
   initialDirectives,
   initialIspkOps,
   certificates,
+  initialUnitDocs,
 }: UnitPortalProps) {
   const isGlobalObserver =
     Boolean(profile.is_cms_admin) ||
@@ -251,9 +256,15 @@ export function UnitPortal({
   const [selectedUnit, setSelectedUnit] = useState<string>(allowedCodes[0] || 'ИСК');
   const [innerTab, setInnerTab] = useState<'roster' | 'reports' | 'handbook'>('roster');
   const [reports, setReports] = useState(initialReports);
+  const [unitDocs, setUnitDocs] = useState(initialUnitDocs || []);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+
+  const [newDocCode, setNewDocCode] = useState('');
+  const [newDocTitle, setNewDocTitle] = useState('');
+  const [newDocUrl, setNewDocUrl] = useState('');
+  const [newDocDesc, setNewDocDesc] = useState('');
 
   const unitMeta = ALL_UNITS.find((u) => u.code === selectedUnit) || ALL_UNITS[1];
   const unitData = UNIT_DETAILS[selectedUnit] || UNIT_DETAILS['ИСК'];
@@ -275,6 +286,7 @@ export function UnitPortal({
   );
 
   const currentUnitReports = reports.filter((r) => r.dept_code === selectedUnit);
+  const currentUnitCustomDocs = unitDocs.filter((d) => d.dept_code === selectedUnit);
 
   const handleUnitChange = (code: string) => {
     setSelectedUnit(code);
@@ -282,6 +294,40 @@ export function UnitPortal({
     const nextDetails = UNIT_DETAILS[code];
     setTargetSubunit(nextDetails?.subunits[0]?.title || '');
     setFromSubunit(nextDetails?.subunits[0]?.title || '');
+  };
+
+  const handleAddUnitDoc = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newDocTitle.trim()) return;
+    setBusy(true);
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from('unit_docs')
+      .insert({
+        dept_code: selectedUnit,
+        code: newDocCode.trim() || `${selectedUnit}-Д`,
+        title: newDocTitle.trim(),
+        doc_url: newDocUrl.trim() || null,
+        description: newDocDesc.trim() || null,
+      })
+      .select()
+      .single();
+
+    if (!error && data) {
+      setUnitDocs((prev) => [data, ...prev]);
+      setNewDocCode('');
+      setNewDocTitle('');
+      setNewDocUrl('');
+      setNewDocDesc('');
+      setMsg('Документ / ссылка добавлены в базу знаний соединения.');
+    }
+    setBusy(false);
+  };
+
+  const handleDeleteUnitDoc = async (docId: string) => {
+    const supabase = createClient();
+    await supabase.from('unit_docs').delete().eq('id', docId);
+    setUnitDocs((prev) => prev.filter((d) => d.id !== docId));
   };
 
   const handleSendUnitReport = async (e: React.FormEvent) => {
@@ -704,6 +750,98 @@ export function UnitPortal({
 
       {innerTab === 'handbook' && (
         <div className="space-y-4">
+          {isUnitCommander && (
+            <TacticalCard className="p-4 sm:p-5 border-[#C5A059]/40 space-y-3">
+              <div className="font-mono text-xs font-bold uppercase text-[#C5A059]">
+                ПРИКРЕПИТЬ ДОКУМЕНТ / ССЫЛКУ В БАЗУ ЗНАНИЙ ({selectedUnit})
+              </div>
+              <form onSubmit={handleAddUnitDoc} className="space-y-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={newDocCode}
+                    onChange={(e) => setNewDocCode(e.target.value)}
+                    placeholder={`Шифр (напр. ${selectedUnit}-Т №001 или [СЕКРЕТНО])`}
+                    className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={newDocTitle}
+                    onChange={(e) => setNewDocTitle(e.target.value)}
+                    placeholder="Название файла / табеля *"
+                    className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
+                  />
+                </div>
+                <input
+                  type="url"
+                  value={newDocUrl}
+                  onChange={(e) => setNewDocUrl(e.target.value)}
+                  placeholder="Прямая ссылка (https://docs.google.com/...)"
+                  className="w-full rounded-[4px] border border-[#C5A059]/35 bg-[#121316] px-3 py-2 text-xs text-[#DFC07A]"
+                />
+                <input
+                  type="text"
+                  value={newDocDesc}
+                  onChange={(e) => setNewDocDesc(e.target.value)}
+                  placeholder="Краткое пояснение (необязательно)"
+                  className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
+                />
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="w-full flex items-center justify-center gap-1.5 rounded-[4px] bg-imperial-gold-grad py-2 font-mono text-xs font-bold uppercase text-[#121316]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>ДОБАВИТЬ ССЫЛКУ В {selectedUnit}</span>
+                </button>
+              </form>
+            </TacticalCard>
+          )}
+
+          {currentUnitCustomDocs.length > 0 && (
+            <div className="space-y-2.5">
+              <div className="font-mono text-xs uppercase text-[#DFC07A]">
+                ПРИКРЕПЛЁННЫЕ ФАЙЛЫ И ДОКУМЕНТЫ ({selectedUnit})
+              </div>
+              {currentUnitCustomDocs.map((d) => (
+                <TacticalCard key={d.id} className="p-4 space-y-2 border-[#C5A059]/30">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-mono text-[10px] text-[#C5A059]">
+                        {d.code} • ДСП // {selectedUnit}
+                      </div>
+                      <div className="text-sm font-bold text-[#F2F2F2]">{d.title}</div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {d.doc_url && (
+                        <a
+                          href={d.doc_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-1 rounded-[4px] border border-[#C5A059] bg-[#C5A059]/15 px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-[#DFC07A]"
+                        >
+                          <span>ОТКРЫТЬ ФАЙЛ</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                      {isUnitCommander && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteUnitDoc(d.id)}
+                          className="rounded-[4px] border border-[#E74C3C]/30 p-1 text-[#E74C3C]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  {d.description && <p className="text-xs text-[#8E929B]">{d.description}</p>}
+                </TacticalCard>
+              ))}
+            </div>
+          )}
+
           <div className="space-y-2.5">
             <div className="font-mono text-xs uppercase text-[#C5A059]">
               ВНУТРЕННИЕ ТАБЕЛИ И УЧЕБНЫЕ МАТЕРИАЛЫ ({selectedUnit})
