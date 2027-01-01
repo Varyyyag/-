@@ -20,19 +20,12 @@ export default function PortalLayout({
   useEffect(() => {
     let active = true;
 
-    const failTimer = setTimeout(() => {
-      if (active && loading) {
-        setErrorMsg('Таймаут соединения с базой данных. Нажмите кнопку ниже для сброса кэша.');
-      }
-    }, 6000);
-
     async function initPortal() {
       try {
         const supabase = createClient();
         const { data: userData, error: userErr } = await supabase.auth.getUser();
 
         if (userErr || !userData?.user) {
-          clearTimeout(failTimer);
           if (active) router.replace('/login');
           return;
         }
@@ -44,21 +37,18 @@ export default function PortalLayout({
           .maybeSingle();
 
         if (profErr) {
-          clearTimeout(failTimer);
           if (active) setErrorMsg(`Ошибка БД (${profErr.code}): ${profErr.message}`);
           return;
         }
 
-        const resolvedProfile = profileData as SoldierProfile | null;
+        const resolvedProfile = profileData as any;
 
         if (!resolvedProfile) {
-          clearTimeout(failTimer);
           if (active) setErrorMsg(`Профиль для ${userData.user.id} не найден`);
           return;
         }
 
         if (resolvedProfile.onboarding_status === 'blacklisted') {
-          clearTimeout(failTimer);
           if (active) router.replace('/onboarding/blacklisted');
           return;
         }
@@ -67,7 +57,6 @@ export default function PortalLayout({
           resolvedProfile.onboarding_status === 'pending_screening' ||
           resolvedProfile.onboarding_status === 'rejected_screening'
         ) {
-          clearTimeout(failTimer);
           if (active) router.replace('/onboarding/screening');
           return;
         }
@@ -76,7 +65,6 @@ export default function PortalLayout({
           resolvedProfile.onboarding_status === 'approved_rookie' ||
           resolvedProfile.onboarding_status === 'in_training_kmb'
         ) {
-          clearTimeout(failTimer);
           if (active) router.replace('/onboarding/register');
           return;
         }
@@ -91,20 +79,18 @@ export default function PortalLayout({
         ]);
 
         if (rankData) {
-          (resolvedProfile as any).ranks = {
+          resolvedProfile.ranks = {
             ...rankData,
             title: rankData.name || rankData.title,
           };
         }
 
-        clearTimeout(failTimer);
         if (active) {
-          setProfile(resolvedProfile);
+          setProfile(resolvedProfile as SoldierProfile);
           setAlertStatus((alertData as PublicAlertStatus | null) || null);
           setLoading(false);
         }
       } catch (e: any) {
-        clearTimeout(failTimer);
         if (active) setErrorMsg(e?.message || 'Сбой загрузки портала');
       }
     }
@@ -112,17 +98,8 @@ export default function PortalLayout({
     initPortal();
     return () => {
       active = false;
-      clearTimeout(failTimer);
     };
   }, [router]);
-
-  const handleResetCache = async () => {
-    if ('serviceWorker' in navigator) {
-      const regs = await navigator.serviceWorker.getRegistrations();
-      for (const r of regs) await r.unregister();
-    }
-    window.location.href = '/login';
-  };
 
   if (errorMsg) {
     return (
@@ -132,13 +109,12 @@ export default function PortalLayout({
             СТАТУС КОНТУРА
           </div>
           <p className="text-xs text-[#9A9890] break-words">{errorMsg}</p>
-          <button
-            type="button"
-            onClick={handleResetCache}
-            className="w-full bg-[#C9A84C] text-[#0D0F12] font-bold text-xs font-mono uppercase px-4 py-2.5 rounded-sm"
+          <a
+            href="/login"
+            className="inline-block bg-[#C9A84C] text-[#0D0F12] font-bold text-xs font-mono uppercase px-4 py-2 rounded-sm"
           >
-            СБРОСИТЬ КЭШ И ВОЙТИ ЗАНОВО
-          </button>
+            НА ЭКРАН ВХОДА
+          </a>
         </div>
       </div>
     );
