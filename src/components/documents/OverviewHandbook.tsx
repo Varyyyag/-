@@ -43,14 +43,14 @@ const DEFAULT_RECRUITMENT = [
 ];
 
 const HIGH_COMMAND_POSTS = [
-  { role: 'Главнокомандующий', displayRole: 'Главнокомандующий объединения', dept: 'ИГШ' },
-  { role: 'Начальник ИГШ', displayRole: 'Начальник Генерального Штаба', dept: 'ИГШ' },
-  { role: 'Командующий ИСК', displayRole: 'Командующий сухопутного корпуса', dept: 'ИСК' },
-  { role: 'Командующий ИВК', displayRole: 'Командующий воздушного корпуса', dept: 'ИВК' },
-  { role: 'Командующий ИСпК', displayRole: 'Командующий специального корпуса', dept: 'ИСпК' },
-  { role: 'Начальник ИСБ', displayRole: 'Начальник службы безопасности', dept: 'ИСБ' },
-  { role: 'Начальник ИСИ', displayRole: 'Начальник службы инструктирования', dept: 'ИСИ' },
-  { role: 'Начальник ИСО', displayRole: 'Начальник службы обеспечения', dept: 'ИСО' },
+  { role: 'Главнокомандующий', displayRole: 'Главнокомандующий объединения', dept: 'ИГШ', matchRoles: ['главнокомандующий', 'главнокомандующий объединения'] },
+  { role: 'Начальник ИГШ', displayRole: 'Начальник Генерального Штаба', dept: 'ИГШ', matchRoles: ['начальник игш', 'начальник генерального штаба'] },
+  { role: 'Командующий ИСК', displayRole: 'Командующий сухопутного корпуса', dept: 'ИСК', matchRoles: ['командующий иск', 'командующий сухопутного корпуса'] },
+  { role: 'Командующий ИВК', displayRole: 'Командующий воздушного корпуса', dept: 'ИВК', matchRoles: ['командующий ивк', 'командующий воздушного корпуса'] },
+  { role: 'Командующий ИСпК', displayRole: 'Командующий специального корпуса', dept: 'ИСпК', matchRoles: ['командующий испк', 'командующий специального корпуса'] },
+  { role: 'Начальник ИСБ', displayRole: 'Начальник службы безопасности', dept: 'ИСБ', matchRoles: ['начальник исб', 'начальник службы безопасности'] },
+  { role: 'Начальник ИСИ', displayRole: 'Начальник службы инструктирования', dept: 'ИСИ', matchRoles: ['начальник иси', 'начальник службы инструктирования'] },
+  { role: 'Начальник ИСО', displayRole: 'Начальник службы обеспечения', dept: 'ИСО', matchRoles: ['начальник исо', 'начальник службы обеспечения'] },
 ];
 
 const FORMATIONS_INFO = [
@@ -270,11 +270,12 @@ export function OverviewHandbook({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {HIGH_COMMAND_POSTS.map((post) => {
               const liveOfficer = allProfiles.find((p) => {
-                const pos = String(p.position || p.position_title || '').trim().toLowerCase();
-                return (
-                  pos === post.role.toLowerCase() ||
-                  pos === post.displayRole.toLowerCase()
-                );
+                if (p.is_archived || p.department_code === 'Архив') return false;
+                const pos = [p.position, p.position_title, p.role, p.duty_title, p.staff_position]
+                  .filter(Boolean)
+                  .join(' ')
+                  .toLowerCase();
+                return post.matchRoles.some((r) => pos.includes(r));
               });
 
               const isVacant = !liveOfficer;
