@@ -4,14 +4,16 @@ import React, { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { DocumentsLibrary } from '@/components/documents/DocumentsLibrary';
 import { ReportsAndComplaints } from '@/components/documents/ReportsAndComplaints';
+import { OverviewHandbook } from '@/components/documents/OverviewHandbook';
 
 export default function DocumentsPage() {
   const [loading, setLoading] = useState(true);
   const [defaultCms, setDefaultCms] = useState(false);
-  const [portalSection, setPortalSection] = useState<'library' | 'reports'>('library');
+  const [portalSection, setPortalSection] = useState<'overview' | 'library' | 'reports'>('overview');
 
   const [profile, setProfile] = useState<Record<string, any> | null>(null);
   const [allProfiles, setAllProfiles] = useState<any[]>([]);
+  const [recruitment, setRecruitment] = useState<any[]>([]);
   const [docs, setDocs] = useState<any[]>([]);
   const [kbo, setKbo] = useState<any[]>([]);
   const [allies, setAllies] = useState<any[]>([]);
@@ -27,6 +29,7 @@ export default function DocumentsPage() {
 
     if (typeof window !== 'undefined' && window.location.search.includes('cms=1')) {
       setDefaultCms(true);
+      setPortalSection('library');
     }
 
     async function loadAll() {
@@ -48,6 +51,7 @@ export default function DocumentsPage() {
 
       const [
         allProfRes,
+        recRes,
         docsRes,
         kboRes,
         alliesRes,
@@ -58,7 +62,8 @@ export default function DocumentsPage() {
         compRes,
         penRes,
       ] = await Promise.all([
-        supabase.from('profiles').select('id, callsign, department_code').order('callsign', { ascending: true }),
+        supabase.from('profiles').select('id, callsign, game_fio, discord_username, department_code, position, position_title').order('callsign', { ascending: true }),
+        supabase.from('recruitment_status').select('*'),
         supabase.from('documents_library').select('*').order('created_at', { ascending: false }),
         supabase.from('kbo_kits').select('*').order('created_at', { ascending: false }),
         supabase.from('diplomacy_allies').select('*').order('created_at', { ascending: true }),
@@ -78,6 +83,7 @@ export default function DocumentsPage() {
       if (!active) return;
 
       setAllProfiles(allProfRes.data || []);
+      setRecruitment(recRes.data || []);
       setDocs(docsRes.data || []);
       setKbo(kboRes.data || []);
       setAllies(alliesRes.data || []);
@@ -99,40 +105,60 @@ export default function DocumentsPage() {
   if (loading || !profile) {
     return (
       <div className="p-8 text-center font-mono text-xs uppercase tracking-widest text-[#C5A059]">
-        ЗАГРУЗКА НОРМАТИВНОГО И ДОКУМЕНТАЛЬНОГО КОНТУРА...
+        ЗАГРУЗКА ОБЩЕГО КОНТУРА 8-ГО ОТО...
       </div>
     );
   }
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2 font-mono text-xs">
+      <div className="grid grid-cols-3 gap-1.5 font-mono text-[11px]">
+        <button
+          type="button"
+          onClick={() => setPortalSection('overview')}
+          className={`py-2.5 px-2 rounded-[4px] border uppercase ${
+            portalSection === 'overview'
+              ? 'border-[#C5A059] bg-[#C5A059] text-[#121316] font-bold'
+              : 'border-[#C5A059]/30 bg-[#181A1F] text-[#DFC07A]'
+          }`}
+        >
+          ОБЗОР И СТАТУС
+        </button>
+
         <button
           type="button"
           onClick={() => setPortalSection('library')}
-          className={`py-2.5 px-3 rounded-[4px] border uppercase ${
+          className={`py-2.5 px-2 rounded-[4px] border uppercase ${
             portalSection === 'library'
               ? 'border-[#C5A059] bg-[#C5A059] text-[#121316] font-bold'
               : 'border-[#C5A059]/30 bg-[#181A1F] text-[#DFC07A]'
           }`}
         >
-          УСТАВЫ, КБО И ДИПЛОМАТИЯ
+          УСТАВЫ И КБО
         </button>
 
         <button
           type="button"
           onClick={() => setPortalSection('reports')}
-          className={`py-2.5 px-3 rounded-[4px] border uppercase ${
+          className={`py-2.5 px-2 rounded-[4px] border uppercase ${
             portalSection === 'reports'
               ? 'border-[#C5A059] bg-[#C5A059] text-[#121316] font-bold'
               : 'border-[#C5A059]/30 bg-[#181A1F] text-[#DFC07A]'
           }`}
         >
-          РАПОРТЫ И ЗАЯВЛЕНИЯ ИСБ
+          РАПОРТЫ И ИСБ
         </button>
       </div>
 
-      {portalSection === 'library' ? (
+      {portalSection === 'overview' && (
+        <OverviewHandbook
+          profile={profile}
+          allProfiles={allProfiles}
+          initialRecruitment={recruitment}
+        />
+      )}
+
+      {portalSection === 'library' && (
         <DocumentsLibrary
           profile={profile}
           initialDocs={docs}
@@ -143,7 +169,9 @@ export default function DocumentsPage() {
           initialBlacklist={blacklist}
           defaultCmsOpen={defaultCms}
         />
-      ) : (
+      )}
+
+      {portalSection === 'reports' && (
         <ReportsAndComplaints
           profile={profile}
           allProfiles={allProfiles}
