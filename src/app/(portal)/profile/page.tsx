@@ -4,10 +4,9 @@ import React, { useEffect, useState } from 'react';
 import { Shield, Award, CheckCircle2, UserCheck } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { TacticalCard } from '@/components/ui/TacticalCard';
-import type { SoldierProfile } from '@/types/database';
 
 export default function ProfilePage() {
-  const [profile, setProfile] = useState<SoldierProfile | null>(null);
+  const [profile, setProfile] = useState<Record<string, any> | null>(null);
   const [rankTitle, setRankTitle] = useState<string>('Главнокомандующий');
 
   useEffect(() => {
@@ -29,7 +28,7 @@ export default function ProfilePage() {
 
       if (!prof || !active) return;
 
-      setProfile(prof as SoldierProfile);
+      setProfile(prof);
 
       if (prof.rank_id) {
         const { data: rankRow } = await supabase
@@ -58,6 +57,12 @@ export default function ProfilePage() {
     );
   }
 
+  const personalNumber =
+    profile.service_number ||
+    profile.personal_number ||
+    profile.military_id ||
+    'ИГШ-001';
+
   return (
     <div className="space-y-5">
       <TacticalCard className="p-5 sm:p-7">
@@ -68,7 +73,7 @@ export default function ProfilePage() {
             </div>
             <div>
               <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[#C5A059]">
-                <span>ЛИЧНЫЙ НОМЕР: {profile.service_number || 'ИГШ-001'}</span>
+                <span>ЛИЧНЫЙ НОМЕР: {personalNumber}</span>
                 <span className="text-[#2ECC71]">● В СТРОЮ</span>
               </div>
               <h1 className="mt-1 text-xl sm:text-2xl font-bold uppercase tracking-wider text-[#F2F2F2]">
