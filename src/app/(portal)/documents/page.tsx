@@ -21,6 +21,7 @@ export default function DocumentsPage() {
   const [blacklist, setBlacklist] = useState<any[]>([]);
   const [myReports, setMyReports] = useState<any[]>([]);
   const [myComplaints, setMyComplaints] = useState<any[]>([]);
+  const [myActivePenalties, setMyActivePenalties] = useState<any[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -55,6 +56,7 @@ export default function DocumentsPage() {
         blRes,
         repRes,
         compRes,
+        penRes,
       ] = await Promise.all([
         supabase.from('profiles').select('*'),
         supabase.from('recruitment_status').select('*').order('id', { ascending: true }),
@@ -69,6 +71,14 @@ export default function DocumentsPage() {
           : Promise.resolve({ data: [] }),
         prof?.id
           ? supabase.from('isb_complaints').select('*').eq('author_id', prof.id).order('created_at', { ascending: false })
+          : Promise.resolve({ data: [] }),
+        prof?.id
+          ? supabase
+              .from('penalties')
+              .select('*')
+              .eq('target_id', prof.id)
+              .in('status', ['АКТИВНО', 'АПЕЛЛЯЦИЯ'])
+              .order('created_at', { ascending: false })
           : Promise.resolve({ data: [] }),
       ]);
 
@@ -85,6 +95,7 @@ export default function DocumentsPage() {
       setBlacklist(blRes.data || []);
       setMyReports(repRes.data || []);
       setMyComplaints(compRes.data || []);
+      setMyActivePenalties(penRes.data || []);
       setLoading(false);
     }
 
@@ -167,6 +178,7 @@ export default function DocumentsPage() {
           allProfiles={allProfiles}
           initialReports={myReports}
           initialComplaints={myComplaints}
+          myActivePenalties={myActivePenalties}
         />
       )}
     </div>
