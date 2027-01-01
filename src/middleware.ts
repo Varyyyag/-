@@ -3,13 +3,6 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  const code = request.nextUrl.searchParams.get('code');
-
-  if (code && pathname !== '/auth/callback') {
-    const callbackUrl = request.nextUrl.clone();
-    callbackUrl.pathname = '/auth/callback';
-    return NextResponse.redirect(callbackUrl);
-  }
 
   let supabaseResponse = NextResponse.next({
     request,
