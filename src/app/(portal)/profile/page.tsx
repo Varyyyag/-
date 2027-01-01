@@ -9,9 +9,35 @@ import {
   FileCheck2,
   Medal,
   CheckCircle2,
+  TrendingUp,
+  Lock,
+  Clock,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { TacticalCard } from '@/components/ui/TacticalCard';
+
+const RANK_PROGRESSION: Record<
+  number,
+  {
+    nextTitle: string;
+    minDays: number;
+    minOps: number;
+    reqCourse?: string;
+    reqVusCount?: number;
+    isPositional?: boolean;
+  }
+> = {
+  0: { nextTitle: 'Рядовой', minDays: 0, minOps: 0, reqCourse: 'КМБ' },
+  1: { nextTitle: 'Ефрейтор', minDays: 28, minOps: 5 },
+  2: { nextTitle: 'Сержант', minDays: 42, minOps: 5, reqCourse: 'Зачёт ООЛС' },
+  3: { nextTitle: 'Старшина', minDays: 60, minOps: 5, reqCourse: 'КПС', reqVusCount: 2 },
+  4: { nextTitle: 'Прапорщик', minDays: 60, minOps: 5 },
+  5: { nextTitle: 'Лейтенант', minDays: 0, minOps: 5, reqCourse: 'КУС' },
+  6: { nextTitle: 'Капитан', minDays: 60, minOps: 10 },
+  7: { nextTitle: 'Майор (Должностное)', minDays: 0, minOps: 10, isPositional: true },
+  8: { nextTitle: 'Полковник (Должностное)', minDays: 0, minOps: 10, isPositional: true },
+  9: { nextTitle: 'Генерал-майор (Учредительное)', minDays: 0, minOps: 10, isPositional: true },
+};
 
 function TacticalShoulderBoard({ rankOrder, rankName }: { rankOrder: number; rankName: string }) {
   const isGeneral = rankOrder >= 10;
@@ -56,9 +82,7 @@ function TacticalShoulderBoard({ rankOrder, rankName }: { rankOrder: number; ran
           />
         )}
 
-        {rankOrder === 2 && (
-          <rect x="17" y="92" width="30" height="5" fill="#DFC07A" />
-        )}
+        {rankOrder === 2 && <rect x="17" y="92" width="30" height="5" fill="#DFC07A" />}
         {rankOrder === 3 && (
           <>
             <rect x="17" y="84" width="30" height="4.5" fill="#DFC07A" />
@@ -66,16 +90,13 @@ function TacticalShoulderBoard({ rankOrder, rankName }: { rankOrder: number; ran
             <rect x="17" y="100" width="30" height="4.5" fill="#DFC07A" />
           </>
         )}
-        {rankOrder === 4 && (
-          <rect x="17" y="88" width="30" height="12" fill="#DFC07A" />
-        )}
+        {rankOrder === 4 && <rect x="17" y="88" width="30" height="12" fill="#DFC07A" />}
         {isWarrant && (
           <>
             <polygon points="32,56 34,61 39,61 35,64 36,69 32,66 28,69 29,64 25,61 30,61" fill="#DFC07A" />
             <polygon points="32,82 34,87 39,87 35,90 36,95 32,92 28,95 29,90 25,87 30,87" fill="#DFC07A" />
           </>
         )}
-
         {rankOrder === 6 && (
           <>
             <polygon points="23,78 25,82 29,82 26,85 27,89 23,86 19,89 20,85 17,82 21,82" fill="#DFC07A" />
@@ -183,28 +204,44 @@ export default function ProfilePage() {
   }
 
   const rankOrder = Number(profile.rank_id ?? 1);
-  const rankName = rankInfo?.name || rankInfo?.title || (rankOrder === 10 ? 'Генерал-майор' : 'Рядовой');
+  const rankName =
+    rankInfo?.name || rankInfo?.title || (rankOrder === 10 ? 'Генерал-майор' : 'Рядовой');
   const serviceNum = profile.service_number || profile.personal_number || 'ИГШ-001';
   const positionLabel =
-    profile.position_title ||
     profile.position ||
+    profile.position_title ||
     profile.vus_code ||
-    (rankOrder === 10 ? 'Главнокомандующий 8-го ОТО' : 'Стрелок');
+    (rankOrder === 10 ? 'Главнокомандующий' : 'Стрелок');
   const opsCount = Number(profile.operations_count ?? profile.ops_count ?? 0);
+
+  const activeWarnings = disciplinary.filter(
+    (d) => d.record_type === 'warning' && d.is_active !== false
+  ).length;
   const activeReprimands = disciplinary.filter(
     (d) => d.record_type === 'reprimand' && d.is_active !== false
   ).length;
+  const hasPenalties = activeWarnings > 0 || activeReprimands > 0;
 
   const enlistedDate = profile.created_at
     ? new Date(profile.created_at).toLocaleDateString('ru-RU')
-    : '01.01.2027';
+    : '01.07.2025';
 
   const daysInService = profile.created_at
     ? Math.max(0, Math.floor((Date.now() - new Date(profile.created_at).getTime()) / 86400000))
     : 0;
 
+  const rankBaseDate = profile.rank_assigned_at || profile.created_at;
+  const daysInCurrentRank = rankBaseDate
+    ? Math.max(0, Math.floor((Date.now() - new Date(rankBaseDate).getTime()) / 86400000))
+    : 0;
+
+  const nextStep = RANK_PROGRESSION[rankOrder];
+  const certNames = certificates.map((c) => String(c.title || c.course_name || '').toUpperCase());
+  const vusArray: string[] = Array.isArray(profile.vus_list) ? profile.vus_list : [];
+
   return (
     <div className="space-y-5">
+      {/* КАРТОЧКА ЛИЧНОГО ДЕЛА */}
       <TacticalCard className="p-5 sm:p-7">
         <TacticalShoulderBoard rankOrder={rankOrder} rankName={rankName} />
 
@@ -229,6 +266,11 @@ export default function ProfilePage() {
             <span className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-1 font-mono text-xs text-[#F2F2F2]">
               {profile.department_code || 'ИГШ'}
             </span>
+            {profile.is_vrio && (
+              <span className="rounded-[4px] border border-[#F39C12]/40 bg-[#F39C12]/10 px-3 py-1 font-mono text-xs text-[#F39C12]">
+                ВрИО
+              </span>
+            )}
             {profile.attached_service && (
               <span className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-1 font-mono text-xs text-[#C5A059]">
                 ПРИКОМАНДИРОВАН: {profile.attached_service}
@@ -248,10 +290,11 @@ export default function ProfilePage() {
           </div>
         </div>
 
+        {/* ПОКАЗАТЕЛИ СЛУЖБЫ */}
         <div className="mt-5 grid grid-cols-2 gap-3 text-xs">
           <div className="rounded-[4px] border border-[#C5A059]/15 bg-[#121316] p-3.5">
             <div className="font-mono text-[10px] uppercase text-[#8E929B]">
-              ДОЛЖНОСТЬ / ВУС
+              ШТАТНАЯ ДОЛЖНОСТЬ
             </div>
             <div className="mt-1 font-bold text-[#F2F2F2]">{positionLabel}</div>
           </div>
@@ -275,19 +318,113 @@ export default function ProfilePage() {
 
           <div className="rounded-[4px] border border-[#C5A059]/15 bg-[#121316] p-3.5">
             <div className="font-mono text-[10px] uppercase text-[#8E929B]">
-              АКТИВНЫЕ ВЗЫСКАНИЯ
+              УЧЁТ ИСБ (ПРЕД / ВЫГ)
             </div>
             <div
-              className={`mt-1 font-bold ${
-                activeReprimands > 0 ? 'text-[#E74C3C]' : 'text-[#2ECC71]'
+              className={`mt-1 font-mono font-bold ${
+                hasPenalties ? 'text-[#E74C3C]' : 'text-[#2ECC71]'
               }`}
             >
-              {activeReprimands > 0 ? `${activeReprimands} АКТ.` : 'ОТСУТСТВУЮТ'}
+              ({activeWarnings}/3) • ({activeReprimands}/2)
             </div>
           </div>
         </div>
       </TacticalCard>
 
+      {/* ТРЕКЕР ВЫСЛУГИ ДО СЛЕДУЮЩЕГО ЗВАНИЯ (П. 4.2 ОУ) */}
+      <TacticalCard className="p-5 space-y-3">
+        <div className="flex items-center justify-between border-b border-[#C5A059]/20 pb-3">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C5A059]">
+            <TrendingUp className="h-4 w-4" />
+            <span>Трекер выслуги и аттестации (п. 4.2 ОУ)</span>
+          </div>
+          {hasPenalties && (
+            <span className="flex items-center gap-1 rounded-[4px] bg-[#E74C3C]/15 px-2 py-0.5 font-mono text-[10px] text-[#E74C3C]">
+              <Lock className="h-3 w-3" />
+              ЗАМОРОЖЕНО (ВЗЫСКАНИЕ)
+            </span>
+          )}
+        </div>
+
+        {rankOrder >= 10 ? (
+          <div className="text-xs text-[#DFC07A] font-mono">
+            ВЫСШЕЕ УЧРЕДИТЕЛЬНОЕ ЗВАНИЕ ОБЪЕДИНЕНИЯ ДОСТИГНУТО.
+          </div>
+        ) : nextStep ? (
+          <div className="space-y-2.5 text-xs">
+            <div className="flex items-center justify-between">
+              <span className="text-[#8E929B]">Следующая ступень:</span>
+              <span className="font-bold text-[#F2F2F2]">{nextStep.nextTitle}</span>
+            </div>
+
+            {nextStep.isPositional ? (
+              <p className="text-[#8E929B]">
+                Присваивается приказом Главнокомандующего при назначении на соответствующую командную должность.
+              </p>
+            ) : (
+              <div className="space-y-2 pt-1">
+                {nextStep.minDays > 0 && (
+                  <div className="flex items-center justify-between rounded-[4px] bg-[#121316] px-3 py-2">
+                    <span className="text-[#8E929B]">Выслуга в текущем звании:</span>
+                    <span
+                      className={`font-mono font-bold ${
+                        daysInCurrentRank >= nextStep.minDays ? 'text-[#2ECC71]' : 'text-[#DFC07A]'
+                      }`}
+                    >
+                      {daysInCurrentRank} / {nextStep.minDays} сут.
+                    </span>
+                  </div>
+                )}
+
+                {nextStep.minOps > 0 && (
+                  <div className="flex items-center justify-between rounded-[4px] bg-[#121316] px-3 py-2">
+                    <span className="text-[#8E929B]">Участие в операциях / сборах:</span>
+                    <span
+                      className={`font-mono font-bold ${
+                        opsCount >= nextStep.minOps ? 'text-[#2ECC71]' : 'text-[#DFC07A]'
+                      }`}
+                    >
+                      {opsCount} / {nextStep.minOps}
+                    </span>
+                  </div>
+                )}
+
+                {nextStep.reqCourse && (
+                  <div className="flex items-center justify-between rounded-[4px] bg-[#121316] px-3 py-2">
+                    <span className="text-[#8E929B]">Обязательная программа ИСИ:</span>
+                    <span
+                      className={`font-mono font-bold ${
+                        certNames.some((c) => c.includes(nextStep.reqCourse!.toUpperCase()))
+                          ? 'text-[#2ECC71]'
+                          : 'text-[#F39C12]'
+                      }`}
+                    >
+                      {nextStep.reqCourse}
+                    </span>
+                  </div>
+                )}
+
+                {nextStep.reqVusCount && (
+                  <div className="flex items-center justify-between rounded-[4px] bg-[#121316] px-3 py-2">
+                    <span className="text-[#8E929B]">Освоенные специальности (ВУС):</span>
+                    <span
+                      className={`font-mono font-bold ${
+                        vusArray.length >= nextStep.reqVusCount
+                          ? 'text-[#2ECC71]'
+                          : 'text-[#F39C12]'
+                      }`}
+                    >
+                      {vusArray.length} / {nextStep.reqVusCount} ВУС
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ) : null}
+      </TacticalCard>
+
+      {/* НАГРАДЫ И ЗНАКИ ОТЛИЧИЯ */}
       <TacticalCard className="p-5">
         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C5A059] border-b border-[#C5A059]/20 pb-3">
           <Medal className="h-4 w-4" />
@@ -310,11 +447,24 @@ export default function ProfilePage() {
         )}
       </TacticalCard>
 
+      {/* СЕРТИФИКАТЫ ИСИ */}
       <TacticalCard className="p-5">
         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C5A059] border-b border-[#C5A059]/20 pb-3">
           <FileCheck2 className="h-4 w-4" />
           <span>Квалификация и допуски ИСИ ({certificates.length})</span>
         </div>
+        {vusArray.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {vusArray.map((v) => (
+              <span
+                key={v}
+                className="rounded-[4px] border border-[#C5A059]/30 bg-[#121316] px-2.5 py-1 font-mono text-[10px] text-[#DFC07A]"
+              >
+                ВУС: {v}
+              </span>
+            ))}
+          </div>
+        )}
         {certificates.length === 0 ? (
           <p className="mt-3 text-xs text-[#8E929B]">
             Допуски к управлению и специальные сертификаты не требуются или не внесены.
@@ -334,10 +484,19 @@ export default function ProfilePage() {
         )}
       </TacticalCard>
 
+      {/* ДИСЦИПЛИНАРНЫЙ ЖУРНАЛ И ОТРАБОТКА */}
       <TacticalCard className="p-5">
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C5A059] border-b border-[#C5A059]/20 pb-3">
-          <AlertTriangle className="h-4 w-4" />
-          <span>Служебная и дисциплинарная карточка ({disciplinary.length})</span>
+        <div className="flex items-center justify-between border-b border-[#C5A059]/20 pb-3">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#C5A059]">
+            <AlertTriangle className="h-4 w-4" />
+            <span>Служебная и дисциплинарная карточка ({disciplinary.length})</span>
+          </div>
+          {profile.workoff_deadline && (
+            <span className="flex items-center gap-1 font-mono text-[10px] text-[#F39C12]">
+              <Clock className="h-3 w-3" />
+              Отработка до {new Date(profile.workoff_deadline).toLocaleDateString('ru-RU')}
+            </span>
+          )}
         </div>
         {disciplinary.length === 0 ? (
           <div className="mt-3 flex items-center gap-2 text-xs text-[#8E929B]">
@@ -354,7 +513,9 @@ export default function ProfilePage() {
                 <div className="flex items-center justify-between">
                   <span
                     className={`font-bold ${
-                      d.record_type === 'reprimand' ? 'text-[#E74C3C]' : 'text-[#2ECC71]'
+                      d.record_type === 'reprimand' || d.record_type === 'warning'
+                        ? 'text-[#E74C3C]'
+                        : 'text-[#2ECC71]'
                     }`}
                   >
                     {d.title}
