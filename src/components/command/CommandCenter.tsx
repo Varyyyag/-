@@ -357,19 +357,31 @@ export function CommandCenter({
       .update({ status: decision, reviewed_by: activeActor.id })
       .eq('id', app.id);
 
-    if (decision === 'approved') {
-      const nextStatus = Number(app.step) === 1 ? 'approved_rookie' : 'active_duty';
+        if (decision === 'approved') {
+      const isStep1 = Number(app.step) === 1;
+      const isExemptKmb = String(app.answers?.['Уровень в Harekat 2'] || '').includes('≥ 30');
+      const nextStatus = isStep1
+        ? 'approved_rookie'
+        : isExemptKmb
+        ? 'active_duty'
+        : 'in_training_kmb';
+
       const profUpdate: Record<string, any> = { onboarding_status: nextStatus };
-      if (Number(app.step) === 2) {
+      if (!isStep1) {
         if (app.callsign) profUpdate.callsign = app.callsign;
         if (app.game_fio) profUpdate.game_fio = app.game_fio;
-        if (app.desired_department) profUpdate.department_code = app.desired_department;
-        profUpdate.rank_id = 1;
+        profUpdate.department_code = null;
+        profUpdate.rank_id = isExemptKmb ? 1 : 0;
       }
       await supabase.from('profiles').update(profUpdate).eq('id', app.profile_id);
     } else if (Number(app.step) === 1) {
       await supabase.from('profiles').update({ onboarding_status: 'rejected_screening' }).eq('id', app.profile_id);
     }
+
+    setApplications((prev) =>
+      prev.map((item) => (item.id === app.id ? { ...item, status: decision } : item))
+    );
+
 
     setFeedback({
       type: 'ok',
