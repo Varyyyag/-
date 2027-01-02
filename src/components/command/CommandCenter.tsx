@@ -1,17 +1,17 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { ShieldAlert, Award, Save, Upload, RefreshCw } from 'lucide-react';
+import { ShieldAlert, Save, RefreshCw } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { TacticalCard } from '@/components/ui/TacticalCard';
 import { CommandSecurityTraining } from '@/components/command/CommandSecurityTraining';
-import { TicketChatBox } from '@/components/ui/TicketChatBox';
+import { CommandSummariesPanel } from '@/components/command/CommandSummariesPanel';
+import { CommandAsuQueue } from '@/components/command/CommandAsuQueue';
+import { CommandAsuExtras } from '@/components/command/CommandAsuExtras';
 import {
-  DEPT_NAME_TO_CODE,
   DEPT_ROLES_CATALOG,
   POSITIONAL_AUTO_TIER,
   TACTICAL_SLOTS_CATALOG,
-  AWARDS_CATALOG,
   computeNextBadgeNumber,
 } from '@/lib/commandCatalogs';
 
@@ -44,7 +44,9 @@ export function CommandCenter({
   const activeAlertObj = initialAlert || initialAlertStatus || null;
 
   const [terminal, setTerminal] = useState<'asu' | 'asb' | 'asi' | 'alert'>('asu');
-  const [asuSubTab, setAsuSubTab] = useState<'apps' | 'personnel' | 'import' | 'awards'>('personnel');
+  const [asuSubTab, setAsuSubTab] = useState<
+    'apps' | 'personnel' | 'summary' | 'import' | 'awards'
+  >('personnel');
 
   const [profiles, setProfiles] = useState(initialProfiles);
   const [applications, setApplications] = useState(initialApplications);
@@ -97,21 +99,15 @@ export function CommandCenter({
   const [editStatus, setEditStatus] = useState(initialSoldier?.onboarding_status || 'active_duty');
   const [editIsVrio, setEditIsVrio] = useState(Boolean(initialSoldier?.is_vrio));
 
-  const [importDiscordId, setImportDiscordId] = useState('');
-  const [importCallsign, setImportCallsign] = useState('');
-  const [importFio, setImportFio] = useState('');
-  const [importDept, setImportDept] = useState('ИСК');
-  const [importServiceNum, setImportServiceNum] = useState(computeNextBadgeNumber('ИСК', profiles));
-  const [importRankId, setImportRankId] = useState<number>(1);
-  const [importPosition, setImportPosition] = useState('Стрелок');
-
-  const [awardTitle, setAwardTitle] = useState(AWARDS_CATALOG[0]);
-  const [awardReason, setAwardReason] = useState('');
-
   const isHighCommand =
     Boolean(activeActor.is_cms_admin) ||
     activeActor.department_code === 'ИГШ' ||
     Number(activeActor.rank_id ?? 0) >= 9;
+
+  const canReviewApps =
+    isHighCommand ||
+    activeActor.department_code === 'ИСО' ||
+    activeActor.attached_service === 'ИСО';
 
   const canAccessAsb = isHighCommand || activeActor.department_code === 'ИСБ';
   const canAccessAsi =
@@ -151,11 +147,9 @@ export function CommandCenter({
         setEditRankId(POSITIONAL_AUTO_TIER[roles[0]]);
       }
     }
-
     if (!editServiceNum || !editServiceNum.startsWith(`${nextDept}-`)) {
       setEditServiceNum(computeNextBadgeNumber(nextDept, profiles, selectedSoldierId));
     }
-
     if (editSquadUnit) {
       const slotObj = TACTICAL_SLOTS_CATALOG.find((sl) => sl.code === editSquadUnit);
       if (slotObj && slotObj.dept !== nextDept) {
@@ -198,139 +192,6 @@ export function CommandCenter({
         }))
       );
     }
-  };
-
-  const handleApplicationDecision = async (app: Record<string, any>, decision: 'approved' | 'rejected') => {
-    setBusy(true);
-    setFeedback(null);
-    const supabase = createClient();
-
-    await supabase
-      .from('rookie_applications')
-      .update({ status: decision, reviewed_by: activeActor.id })
-      .eq('id', app.id);
-
-    if (decision === 'approved') {
-      const isStep1 = Number(app.step) === 1;
-      const isExemptKmb = String(app.answers?.['Уровень в Harekat 2'] || '').includes('≥ 30');
-      const nextStatus = isStep1
-        ? 'approved_rookie'
-        : isExemptKmb
-        ? 'active_duty'
-        : 'in_training_kmb';
-
-      const profUpdate: Record<string, any> = { onboarding_status: nextStatus };
-      if (!isStep1) {
-        if (app.callsign) profUpdate.callsign = app.callsign;
-        if (app.game_fio) profUpdate.game_fio = app.game_fio;
-        profUpdate.department_code = null;
-        profUpdate.rank_id = isExemptKmb ? 1 : 0;
-      }
-      await supabase.from('profiles').update(profUpdate).eq('id', app.profile_id);
-    } else if (Number(app.step) === 1) {
-      await supabase.from('profiles').update({ onboarding_status: 'rejected_screening' }).eq('id', app.profile_id);
-    }
-
-    setApplications((prev) =>
-      prev.map((item) => (item.id === app.id ? { ...item, status: decision } : item))
-    );
-    setFeedback({
-      type: 'ok',
-      text: decision === 'approved' ? 'Заявка кандидата одобрена.' : 'Заявка отклонена.',
-    });
-    await refreshAll();
-    setBusy(false);
-  };
-
-  const handleReportDecision = async (rep: Record<string, any>, decision: 'approved' | 'rejected') => {
-    setBusy(true);
-    setFeedback(null);
-    const supabase = createClient();
-
-    await supabase
-      .from('reports')
-      .update({ status: decision, reviewed_by: activeActor.id })
-      .eq('id', rep.id);
-
-    let autoNote = '';
-
-    if (decision === 'approved') {
-      const targetSoldierIdVal = rep.author_id || rep.profile_id;
-      const soldier = profiles.find((p) => p.id === targetSoldierIdVal);
-      const rType = String(rep.report_type || '').toUpperCase();
-      const payload = rep.payload || {};
-
-      if (soldier) {
-        const patch: Record<string, any> = {};
-
-        if (rType.includes('ВСТУПЛЕНИЕ')) {
-          const desiredDeptName = String(payload['ЖЕЛАЕМОЕ СОЕДИНЕНИЕ'] || '').trim();
-          const mappedCode = DEPT_NAME_TO_CODE[desiredDeptName] || desiredDeptName;
-          if (mappedCode) {
-            const autoBadge = computeNextBadgeNumber(mappedCode, profiles, soldier.id);
-            patch.department_code = mappedCode;
-            patch.onboarding_status = 'active_duty';
-            if ('service_number' in soldier) patch.service_number = autoBadge;
-            if ('personal_number' in soldier) patch.personal_number = autoBadge;
-            if ('badge_number' in soldier) patch.badge_number = autoBadge;
-            if (Number(soldier.rank_id ?? 0) < 1) {
-              patch.rank_id = 1;
-              patch.rank_assigned_at = new Date().toISOString();
-            }
-            autoNote = ` Зачислен в ${mappedCode} с автоматическим номером ${autoBadge}.`;
-          }
-        }
-
-        if (rType.includes('ПЕРЕВОД')) {
-          const toDeptName = String(payload['ПЕРЕВОД В КАКОЕ СОЕДИНЕНИЕ'] || '').trim();
-          const mappedCode = DEPT_NAME_TO_CODE[toDeptName] || toDeptName;
-          if (mappedCode) {
-            const autoBadge = computeNextBadgeNumber(mappedCode, profiles, soldier.id);
-            patch.department_code = mappedCode;
-            if ('service_number' in soldier) patch.service_number = autoBadge;
-            if ('personal_number' in soldier) patch.personal_number = autoBadge;
-            if ('badge_number' in soldier) patch.badge_number = autoBadge;
-            patch.squad_unit = null;
-            autoNote = ` Переведён в ${mappedCode} с новым жетоном ${autoBadge}.`;
-          }
-        }
-
-        if (rType.includes('ДОЛЖНОСТЬ')) {
-          const desiredRole = String(
-            payload['ЖЕЛАЕМАЯ ДОЛЖНОСТЬ'] || payload['ДОЛЖНОСТЬ'] || ''
-          ).trim();
-          if (desiredRole) {
-            if ('position' in soldier) patch.position = desiredRole;
-            if ('position_title' in soldier) patch.position_title = desiredRole;
-            if (
-              POSITIONAL_AUTO_TIER[desiredRole] &&
-              Number(soldier.rank_id ?? 1) < POSITIONAL_AUTO_TIER[desiredRole]
-            ) {
-              patch.rank_id = POSITIONAL_AUTO_TIER[desiredRole];
-              patch.rank_assigned_at = new Date().toISOString();
-            }
-            autoNote = ` Должность «${desiredRole}» внесена в личное дело.`;
-          }
-        }
-
-        if (Object.keys(patch).length > 0) {
-          await supabase.from('profiles').update(patch).eq('id', soldier.id);
-        }
-      }
-    }
-
-    setReportsList((prev) =>
-      prev.map((item) => (item.id === rep.id ? { ...item, status: decision } : item))
-    );
-    setFeedback({
-      type: 'ok',
-      text:
-        decision === 'approved'
-          ? `Рапорт утверждён и тикет закрыт.${autoNote}`
-          : 'Рапорт отклонён и тикет закрыт.',
-    });
-    await refreshAll();
-    setBusy(false);
   };
 
   const handleSavePersonnel = async (e: React.FormEvent) => {
@@ -430,67 +291,6 @@ export function CommandCenter({
     setBusy(false);
   };
 
-  const handleImportSoldier = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!importDiscordId.trim() || !importCallsign.trim()) return;
-    setBusy(true);
-    setFeedback(null);
-    const supabase = createClient();
-
-    const finalImportBadge =
-      importServiceNum.trim() || computeNextBadgeNumber(importDept, profiles);
-
-    const { error } = await supabase.from('profiles').upsert(
-      {
-        discord_id: importDiscordId.trim(),
-        callsign: importCallsign.trim(),
-        game_fio: importFio.trim() || null,
-        service_number: finalImportBadge,
-        badge_number: finalImportBadge,
-        department_code: importDept,
-        rank_id: Number(importRankId),
-        position: importPosition,
-        onboarding_status: 'active_duty',
-      },
-      { onConflict: 'discord_id' }
-    );
-
-    if (error) {
-      setFeedback({ type: 'err', text: `Ошибка импорта: ${error.message}` });
-    } else {
-      setFeedback({
-        type: 'ok',
-        text: `Личное дело (${importCallsign} • жетон ${finalImportBadge}) импортировано и привязано к Discord ID ${importDiscordId}.`,
-      });
-      setImportDiscordId('');
-      setImportCallsign('');
-      setImportFio('');
-      setImportServiceNum(computeNextBadgeNumber(importDept, profiles));
-      await refreshAll();
-    }
-    setBusy(false);
-  };
-
-  const handleIssueAward = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedSoldierId) return;
-    setBusy(true);
-    const supabase = createClient();
-    const { error } = await supabase.from('soldier_awards').insert({
-      profile_id: selectedSoldierId,
-      title: awardTitle,
-      reason: awardReason.trim() || null,
-      awarded_by: activeActor.id,
-    });
-    if (error) {
-      setFeedback({ type: 'err', text: error.message });
-    } else {
-      setFeedback({ type: 'ok', text: `Награда «${awardTitle}» внесена в личное дело.` });
-      setAwardReason('');
-    }
-    setBusy(false);
-  };
-
   const pendingApps = applications.filter((a) => a.status === 'pending');
   const pendingReports = reportsList.filter((r) => r.status === 'pending');
   const openComplaintsCount = complaintsList.filter(
@@ -507,9 +307,7 @@ export function CommandCenter({
   const slotOccupancy = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const p of activeRoster) {
-      if (p.squad_unit) {
-        counts[p.squad_unit] = (counts[p.squad_unit] || 0) + 1;
-      }
+      if (p.squad_unit) counts[p.squad_unit] = (counts[p.squad_unit] || 0) + 1;
     }
     return counts;
   }, [activeRoster]);
@@ -616,6 +414,7 @@ export function CommandCenter({
             {[
               { id: 'personnel', label: 'КАДРОВЫЙ ПРИКАЗ' },
               { id: 'apps', label: `ОЧЕРЕДЬ (${asuQueueTotal})`, hasDot: asuQueueTotal > 0 },
+              { id: 'summary', label: 'СВОДКА АСУ' },
               { id: 'import', label: 'ИМПОРТ ПО DISCORD ID' },
               { id: 'awards', label: 'НАГРАЖДЕНИЕ' },
             ].map((st) => (
@@ -870,298 +669,38 @@ export function CommandCenter({
           )}
 
           {asuSubTab === 'apps' && (
-            <div className="space-y-4">
-              {pendingApps.length === 0 && pendingReports.length === 0 ? (
-                <TacticalCard className="p-8 text-center text-xs text-[#8E929B]">
-                  Входящих анкет и рапортов на рассмотрении нет.
-                </TacticalCard>
-              ) : (
-                <>
-                  {pendingApps.map((app) => (
-                    <TacticalCard key={app.id} className="p-5 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-xs font-bold text-[#C5A059]">
-                          АНКЕТА НОВОБРАНЦА • СТУПЕНЬ {app.step || 1}
-                        </span>
-                        <span className="font-mono text-[10px] text-[#8E929B]">
-                          {new Date(app.created_at).toLocaleDateString('ru-RU')}
-                        </span>
-                      </div>
-                      <div className="rounded-[4px] bg-[#121316] p-3.5 text-xs space-y-1 text-[#8E929B]">
-                        {Object.entries(app.answers || {}).map(([k, v]) => (
-                          <div key={k}>
-                            <span className="text-[#F2F2F2] font-semibold">{k}:</span> {String(v)}
-                          </div>
-                        ))}
-                      </div>
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => handleApplicationDecision(app, 'approved')}
-                          className="rounded-[4px] bg-[#2ECC71] py-2.5 font-mono text-xs font-bold uppercase text-[#121316]"
-                        >
-                          ОДОБРИТЬ
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => handleApplicationDecision(app, 'rejected')}
-                          className="rounded-[4px] border border-[#E74C3C] bg-[#E74C3C]/10 py-2.5 font-mono text-xs font-bold uppercase text-[#E74C3C]"
-                        >
-                          ОТКЛОНИТЬ
-                        </button>
-                      </div>
-                    </TacticalCard>
-                  ))}
-
-                  {pendingReports.map((rep) => (
-                    <TacticalCard key={rep.id} className="p-5 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-xs font-bold text-[#DFC07A]">
-                          {rep.report_type || 'ЭЛЕКТРОННЫЙ РАПОРТ'} ({rep.profiles?.callsign || 'Боец'})
-                        </span>
-                        <span className="font-mono text-[10px] text-[#8E929B]">
-                          {new Date(rep.created_at).toLocaleDateString('ru-RU')}
-                        </span>
-                      </div>
-                      <div className="rounded-[4px] bg-[#121316] p-3.5 text-xs space-y-1 text-[#8E929B]">
-                        {Object.entries(rep.payload || {}).map(([k, v]) => (
-                          <div key={k}>
-                            <span className="text-[#F2F2F2] font-semibold">{k}:</span> {String(v)}
-                          </div>
-                        ))}
-                      </div>
-
-                      <TicketChatBox
-                        table="reports"
-                        recordId={rep.id}
-                        initialMessages={rep.messages}
-                        isClosed={rep.status !== 'pending'}
-                        profile={activeActor}
-                        roleLabel="ШТАБ ИГШ"
-                        title="ТИКЕТ-ЧАТ ПО РАПОРТУ"
-                      />
-
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => handleReportDecision(rep, 'approved')}
-                          className="rounded-[4px] bg-[#2ECC71] py-2.5 font-mono text-xs font-bold uppercase text-[#121316]"
-                        >
-                          УТВЕРДИТЬ
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => handleReportDecision(rep, 'rejected')}
-                          className="rounded-[4px] border border-[#E74C3C] bg-[#E74C3C]/10 py-2.5 font-mono text-xs font-bold uppercase text-[#E74C3C]"
-                        >
-                          ОТКЛОНИТЬ
-                        </button>
-                      </div>
-                    </TacticalCard>
-                  ))}
-                </>
-              )}
-            </div>
+            <CommandAsuQueue
+              activeActor={activeActor}
+              profiles={profiles}
+              applications={applications}
+              reports={reportsList}
+              isHighCommand={isHighCommand}
+              canReviewApps={canReviewApps}
+              onApplicationsChange={setApplications}
+              onReportsChange={setReportsList}
+              refreshAll={refreshAll}
+            />
           )}
 
-          {asuSubTab === 'import' && (
-            <TacticalCard className="p-5 sm:p-6">
-              <form onSubmit={handleImportSoldier} className="space-y-4">
-                <div className="font-mono text-xs uppercase text-[#C5A059]">
-                  МАСТЕР ИМПОРТА ДЕЙСТВУЮЩЕГО СОСТАВА ПО DISCORD ID
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      DISCORD ID (17–19 ЦИФР) *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={importDiscordId}
-                      onChange={(e) => setImportDiscordId(e.target.value)}
-                      placeholder="123456789012345678"
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm font-mono text-[#F2F2F2]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      ПОЗЫВНОЙ *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={importCallsign}
-                      onChange={(e) => setImportCallsign(e.target.value)}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      ИГРОВОЕ ФИО
-                    </label>
-                    <input
-                      type="text"
-                      value={importFio}
-                      onChange={(e) => setImportFio(e.target.value)}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      ЛИЧНЫЙ № / ЖЕТОН (АВТОРАСЧЁТ)
-                    </label>
-                    <input
-                      type="text"
-                      readOnly
-                      value={importServiceNum}
-                      className="w-full rounded-[4px] border border-[#C5A059]/35 bg-[#181A1F] px-3 py-2 text-sm font-mono font-bold text-[#DFC07A]"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      СОЕДИНЕНИЕ
-                    </label>
-                    <select
-                      value={importDept}
-                      onChange={(e) => {
-                        const nextD = e.target.value;
-                        setImportDept(nextD);
-                        setImportServiceNum(computeNextBadgeNumber(nextD, profiles));
-                        const rList = DEPT_ROLES_CATALOG[nextD];
-                        if (rList?.length) setImportPosition(rList[0]);
-                      }}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
-                    >
-                      {['ИГШ', 'ИСК', 'ИВК', 'ИСпК', 'ИСБ', 'ИСИ', 'ИСО'].map((d) => (
-                        <option key={d} value={d}>
-                          {d}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      ЗВАНИЕ (1–10)
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={10}
-                      value={importRankId}
-                      onChange={(e) => setImportRankId(Number(e.target.value))}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs font-mono text-[#DFC07A]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      ДОЛЖНОСТЬ
-                    </label>
-                    <select
-                      value={importPosition}
-                      onChange={(e) => setImportPosition(e.target.value)}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
-                    >
-                      {(DEPT_ROLES_CATALOG[importDept] || ['Стрелок']).map((r) => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="w-full flex items-center justify-center gap-2 rounded-[4px] bg-imperial-gold-grad px-5 py-3 font-mono text-xs font-bold uppercase text-[#121316]"
-                >
-                  <Upload className="h-4 w-4" />
-                  <span>ИМПОРТИРОВАТЬ ЛИЧНОЕ ДЕЛО</span>
-                </button>
-              </form>
-            </TacticalCard>
+          {asuSubTab === 'summary' && (
+            <CommandSummariesPanel
+              mode="asu"
+              activeActor={activeActor}
+              activeRoster={activeRoster}
+              disciplinaryList={disciplinaryList}
+              complaintsList={complaintsList}
+            />
           )}
 
-          {asuSubTab === 'awards' && (
-            <TacticalCard className="p-5 sm:p-6">
-              <form onSubmit={handleIssueAward} className="space-y-4">
-                <div className="font-mono text-xs uppercase text-[#C5A059]">
-                  НАГРАЖДЕНИЕ ВОЕННОСЛУЖАЩЕГО (13 ГОСНАГРАД 8-ГО ОТО)
-                </div>
-
-                <div>
-                  <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                    НАГРАЖДАЕМЫЙ БОЕЦ
-                  </label>
-                  <select
-                    value={selectedSoldierId}
-                    onChange={(e) => setSelectedSoldierId(e.target.value)}
-                    className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2.5 text-sm text-[#F2F2F2]"
-                  >
-                    {activeRoster.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.callsign || 'Боец'} ({p.department_code || 'Резерв'})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                    ГОСУДАРСТВЕННАЯ ИЛИ ВЕДОМСТВЕННАЯ НАГРАДА
-                  </label>
-                  <select
-                    value={awardTitle}
-                    onChange={(e) => setAwardTitle(e.target.value)}
-                    className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2.5 text-sm text-[#DFC07A]"
-                  >
-                    {AWARDS_CATALOG.map((a) => (
-                      <option key={a} value={a}>
-                        {a}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                    ОСНОВАНИЕ / НОМЕР ПРИКАЗА ИГШ
-                  </label>
-                  <input
-                    type="text"
-                    value={awardReason}
-                    onChange={(e) => setAwardReason(e.target.value)}
-                    placeholder="Напр.: Приказ ИГШ №014 за проявленное мужество"
-                    className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="w-full flex items-center justify-center gap-2 rounded-[4px] bg-imperial-gold-grad px-5 py-3 font-mono text-xs font-bold uppercase text-[#121316]"
-                >
-                  <Award className="h-4 w-4" />
-                  <span>ВРУЧИТЬ НАГРАДУ В ЛИЧНОЕ ДЕЛО</span>
-                </button>
-              </form>
-            </TacticalCard>
+          {(asuSubTab === 'import' || asuSubTab === 'awards') && (
+            <CommandAsuExtras
+              mode={asuSubTab}
+              activeActor={activeActor}
+              profiles={profiles}
+              activeRoster={activeRoster}
+              defaultSelectedSoldierId={selectedSoldierId}
+              refreshAll={refreshAll}
+            />
           )}
         </div>
       )}
@@ -1174,13 +713,10 @@ export function CommandCenter({
           profiles={profiles}
           disciplinaryList={disciplinaryList}
           complaintsList={complaintsList}
-          activeAlertObj={activeAlertObj}
+          alertStatus={activeAlertObj}
           isHighCommand={isHighCommand}
           canAccessAsb={canAccessAsb}
           canAccessAsi={canAccessAsi}
-          busy={busy}
-          setBusy={setBusy}
-          setFeedback={setFeedback}
           refreshAll={refreshAll}
         />
       )}
