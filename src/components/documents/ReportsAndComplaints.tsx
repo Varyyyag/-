@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { TacticalCard } from '@/components/ui/TacticalCard';
+import { TicketChatBox } from '@/components/ui/TicketChatBox';
 
 interface ReportsAndComplaintsProps {
   profile: Record<string, any>;
@@ -177,7 +178,7 @@ export function ReportsAndComplaints({
     ) {
       setFeedback({
         type: 'err',
-        text: 'Перевод в Имперский специальный корпус (ИСпК) разрешён исключительно офицерам от звания Лейтенант (после окончания КУС).',
+        text: 'Перевод в Имперский специальный корпус (ИСПК) разрешён исключительно офицерам от звания Лейтенант (после окончания КУС).',
       });
       setBusy(false);
       return;
@@ -219,9 +220,11 @@ export function ReportsAndComplaints({
       .from('reports')
       .insert({
         profile_id: profile.id,
+        author_id: profile.id,
         report_type: currentRepMeta.title,
         payload,
         status: 'pending',
+        messages: [],
       })
       .select()
       .single();
@@ -236,7 +239,7 @@ export function ReportsAndComplaints({
       setEvidenceLink('');
       setFeedback({
         type: 'ok',
-        text: `${currentRepMeta.title} зарегистрирован и передан командованию на рассмотрение.`,
+        text: `${currentRepMeta.title} зарегистрирован. В карточке ниже открыт служебный тикет-чат с командованием.`,
       });
     }
     setBusy(false);
@@ -276,6 +279,7 @@ export function ReportsAndComplaints({
           description: isbDesc.trim(),
           evidence_url: isbEvidence.trim() || null,
           status: 'pending',
+          messages: [],
         })
         .select()
         .single();
@@ -288,7 +292,7 @@ export function ReportsAndComplaints({
         setIsbEvidence('');
         setFeedback({
           type: 'ok',
-          text: 'Апелляция принята ОВК ИСБ. Течение 7-суточного срока отработки заморожено на время проверки (до 48 часов).',
+          text: 'Апелляция принята ОВК ИСБ. Течение 7-суточного срока отработки заморожено. Открыт тикет-чат с инспектором.',
         });
       }
     } else {
@@ -302,6 +306,7 @@ export function ReportsAndComplaints({
           description: isbDesc.trim(),
           evidence_url: isbEvidence.trim() || null,
           status: 'pending',
+          messages: [],
         })
         .select()
         .single();
@@ -314,17 +319,15 @@ export function ReportsAndComplaints({
         setIsbEvidence('');
         setFeedback({
           type: 'ok',
-          text: 'Заявление (жалоба) зарегистрировано в контуре ОВП / ОВК ИСБ.',
+          text: 'Заявление (жалоба) зарегистрировано в контуре ОВП / ОВК ИСБ. В карточке ниже открыт тикет-чат.',
         });
       }
     }
-
     setBusy(false);
   };
 
   return (
     <div className="space-y-5">
-      {/* ШАПКА ПОДАЧИ ЭЛЕКТРОННЫХ РАПОРТОВ */}
       <TacticalCard className="p-5 sm:p-6">
         <div className="flex items-center gap-3 border-b border-[#C5A059]/20 pb-4">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[4px] border border-[#C5A059]/40 bg-[#121316]">
@@ -341,7 +344,7 @@ export function ReportsAndComplaints({
         </div>
 
         <p className="mt-3 text-xs text-[#8E929B] leading-relaxed">
-          Единый цифровой инструмент для централизованной подачи электронных рапортов новоприбывшим и личным составом 8-го оперативно-тактического объединения «Имперский блок».
+          Единый цифровой инструмент для централизованной подачи электронных рапортов и тикет-обращений личным составом 8-го ОТО «Имперский блок».
         </p>
 
         <div className="mt-4 grid grid-cols-2 gap-2 font-mono text-[11px]">
@@ -391,7 +394,6 @@ export function ReportsAndComplaints({
         </div>
       )}
 
-      {/* ==================== ПЕРЕЧЕНЬ ЭЛЕКТРОННЫХ РАПОРТОВ ==================== */}
       {section === 'reports' && (
         <div className="space-y-5">
           <TacticalCard className="p-5 sm:p-6">
@@ -406,7 +408,9 @@ export function ReportsAndComplaints({
                   className="w-full rounded-[4px] border border-[#C5A059]/30 bg-[#121316] px-3 py-2.5 text-sm text-[#DFC07A]"
                 >
                   {REPORT_TYPES.map((t) => (
-                    <option key={t.id} value={t.id}>{t.title}</option>
+                    <option key={t.id} value={t.id}>
+                      {t.title}
+                    </option>
                   ))}
                 </select>
                 <p className="mt-1.5 text-xs text-[#8E929B]">{currentRepMeta.subtitle}</p>
@@ -464,7 +468,9 @@ export function ReportsAndComplaints({
                       className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
                     >
                       {KPS_9_VUS.map((v) => (
-                        <option key={v} value={v}>{v}</option>
+                        <option key={v} value={v}>
+                          {v}
+                        </option>
                       ))}
                     </select>
                   </div>
@@ -538,7 +544,9 @@ export function ReportsAndComplaints({
                       className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
                     >
                       {ENLIST_5_DEPTS.map((d) => (
-                        <option key={d} value={d}>{d}</option>
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
                       ))}
                     </select>
                   </div>
@@ -570,7 +578,9 @@ export function ReportsAndComplaints({
                         className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
                       >
                         {TRANSFER_4_DEPTS.map((d) => (
-                          <option key={d} value={d}>{d}</option>
+                          <option key={d} value={d}>
+                            {d}
+                          </option>
                         ))}
                       </select>
                     </div>
@@ -584,7 +594,9 @@ export function ReportsAndComplaints({
                         className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
                       >
                         {TRANSFER_4_DEPTS.map((d) => (
-                          <option key={d} value={d}>{d}</option>
+                          <option key={d} value={d}>
+                            {d}
+                          </option>
                         ))}
                       </select>
                     </div>
@@ -704,7 +716,6 @@ export function ReportsAndComplaints({
             </form>
           </TacticalCard>
 
-          {/* ИСТОРИЯ ПОДАЧИ РАПОРТОВ */}
           <div className="space-y-2.5">
             <div className="font-mono text-xs uppercase text-[#C5A059]">
               МОИ ПОСЛЕДНИЕ РАПОРТЫ ({reports.length})
@@ -715,31 +726,43 @@ export function ReportsAndComplaints({
               </TacticalCard>
             ) : (
               reports.map((rep) => (
-                <TacticalCard key={rep.id} className="p-4 flex items-center justify-between gap-3">
-                  <div className="space-y-1 text-xs">
-                    <div className="font-bold text-[#F2F2F2]">{rep.report_type}</div>
-                    <div className="font-mono text-[10px] text-[#8E929B]">
-                      {new Date(rep.created_at).toLocaleString('ru-RU')}
+                <TacticalCard key={rep.id} className="p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="space-y-1 text-xs">
+                      <div className="font-bold text-[#F2F2F2]">{rep.report_type}</div>
+                      <div className="font-mono text-[10px] text-[#8E929B]">
+                        {new Date(rep.created_at).toLocaleString('ru-RU')}
+                      </div>
                     </div>
-                  </div>
-                  <span
-                    className={`shrink-0 flex items-center gap-1 font-mono text-[10px] uppercase ${
-                      rep.status === 'approved'
-                        ? 'text-[#2ECC71]'
+                    <span
+                      className={`shrink-0 flex items-center gap-1 font-mono text-[10px] uppercase ${
+                        rep.status === 'approved'
+                          ? 'text-[#2ECC71]'
+                          : rep.status === 'rejected'
+                          ? 'text-[#E74C3C]'
+                          : 'text-[#F39C12]'
+                      }`}
+                    >
+                      {rep.status === 'approved' && <CheckCircle2 className="h-3.5 w-3.5" />}
+                      {rep.status === 'rejected' && <XCircle className="h-3.5 w-3.5" />}
+                      {rep.status === 'pending' && <Clock className="h-3.5 w-3.5" />}
+                      {rep.status === 'approved'
+                        ? 'УТВЕРЖДЁН'
                         : rep.status === 'rejected'
-                        ? 'text-[#E74C3C]'
-                        : 'text-[#F39C12]'
-                    }`}
-                  >
-                    {rep.status === 'approved' && <CheckCircle2 className="h-3.5 w-3.5" />}
-                    {rep.status === 'rejected' && <XCircle className="h-3.5 w-3.5" />}
-                    {rep.status === 'pending' && <Clock className="h-3.5 w-3.5" />}
-                    {rep.status === 'approved'
-                      ? 'УТВЕРЖДЁН'
-                      : rep.status === 'rejected'
-                      ? 'ОТКЛОНЁН'
-                      : 'НА РАССМОТРЕНИИ'}
-                  </span>
+                        ? 'ОТКЛОНЁН'
+                        : 'НА РАССМОТРЕНИИ'}
+                    </span>
+                  </div>
+
+                  <TicketChatBox
+                    table="reports"
+                    recordId={rep.id}
+                    initialMessages={rep.messages}
+                    isClosed={rep.status !== 'pending'}
+                    profile={profile}
+                    roleLabel="ЗАЯВИТЕЛЬ"
+                    title="ТИКЕТ-ЧАТ ПО РАПОРТУ"
+                  />
                 </TacticalCard>
               ))
             )}
@@ -747,7 +770,6 @@ export function ReportsAndComplaints({
         </div>
       )}
 
-      {/* ==================== ПОДАЧА ЭЛЕКТРОННЫХ ЗАЯВЛЕНИЙ (ИСБ) ==================== */}
       {section === 'isb' && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-2 font-mono text-[10px]">
@@ -777,9 +799,7 @@ export function ReportsAndComplaints({
               <p>
                 • Жалоба подаётся в течение 7 суток с момента совершения проступка с обязательным приложением доказательств.
               </p>
-              <p>
-                • Фальсификация доказательств карается по ст. 22 и ст. 24 ДУ.
-              </p>
+              <p>• Фальсификация доказательств карается по ст. 22 и ст. 24 ДУ.</p>
             </TacticalCard>
           )}
 
@@ -788,12 +808,8 @@ export function ReportsAndComplaints({
               <div className="font-mono text-[#C5A059] font-bold">
                 РЕГЛАМЕНТ ПОДАЧИ АПЕЛЛЯЦИЙ НА ДИСЦИПЛИНАРНЫЕ ВЗЫСКАНИЯ:
               </div>
-              <p>
-                • Апелляция подаётся строго в течение 48 часов с момента вынесения постановления.
-              </p>
-              <p>
-                • На время рассмотрения (до 48 часов) течение 7-суточного срока отработки замораживается.
-              </p>
+              <p>• Апелляция подаётся строго в течение 48 часов с момента вынесения постановления.</p>
+              <p>• На время рассмотрения (до 48 часов) течение 7-суточного срока отработки замораживается.</p>
             </TacticalCard>
           )}
 
@@ -836,7 +852,9 @@ export function ReportsAndComplaints({
                       className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2.5 text-sm text-[#DFC07A]"
                     >
                       {DU_25_ARTICLES.map((art) => (
-                        <option key={art} value={art}>{art}</option>
+                        <option key={art} value={art}>
+                          {art}
+                        </option>
                       ))}
                     </select>
                   </div>
@@ -852,8 +870,8 @@ export function ReportsAndComplaints({
                     >
                       {allProfiles.map((p) => (
                         <option key={p.id} value={p.id}>
-                          {p.department_code === 'ИСпК' && !isHighCommand
-                            ? '[ЗАКРЫТЫЙ КОНТУР // ИСпК]'
+                          {p.department_code === 'ИСПК' && !isHighCommand
+                            ? '[ЗАКРЫТЫЙ КОНТУР // ИСПК]'
                             : `${p.callsign || 'Боец'} (${p.department_code || '—'})`}
                         </option>
                       ))}
@@ -933,14 +951,29 @@ export function ReportsAndComplaints({
                 МОИ ЗАЯВЛЕНИЯ В ИСБ ({complaints.length})
               </div>
               {complaints.map((c) => (
-                <TacticalCard key={c.id} className="p-4 text-xs space-y-1">
+                <TacticalCard key={c.id} className="p-4 text-xs space-y-2">
                   <div className="flex justify-between font-mono text-[10px]">
                     <span className="text-[#DFC07A] uppercase">
                       {c.complaint_type === 'appeal' ? 'АПЕЛЛЯЦИЯ' : 'ЖАЛОБА'} • {c.du_article}
                     </span>
-                    <span className="text-[#8E929B]">{c.status}</span>
+                    <span className="text-[#8E929B] uppercase">{c.status}</span>
                   </div>
                   <p className="text-[#8E929B]">{c.description}</p>
+                  {c.resolution_note && (
+                    <div className="rounded-[4px] border border-[#C5A059]/30 bg-[#121316] p-2 font-mono text-[10px] text-[#DFC07A]">
+                      Решение ИСБ: {c.resolution_note}
+                    </div>
+                  )}
+
+                  <TicketChatBox
+                    table="isb_complaints"
+                    recordId={c.id}
+                    initialMessages={c.messages}
+                    isClosed={c.status !== 'pending' && c.status !== 'open'}
+                    profile={profile}
+                    roleLabel="ЗАЯВИТЕЛЬ"
+                    title="ТИКЕТ-ЧАТ ПО ЗАЯВЛЕНИЮ ИСБ"
+                  />
                 </TacticalCard>
               ))}
             </div>
