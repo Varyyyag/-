@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { createClient } from '@/lib/supabase/client';
+import { usePendingBadges } from '@/lib/usePendingBadges';
 import type { SoldierProfile, PublicAlertStatus } from '@/types/database';
 
 interface PortalShellProps {
@@ -40,6 +41,8 @@ export function PortalShell({
   const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
+  const badges = usePendingBadges(profile, hasCommandAccess, pathname);
+
   const isAlertActive =
     alertStatus?.alert_mode && alertStatus.alert_mode !== 'ПОВСЕДНЕВНЫЙ';
 
@@ -50,6 +53,8 @@ export function PortalShell({
       shortLabel: 'Штаб',
       icon: Users,
       visible: true,
+      badge: 0,
+      badgeTone: 'gold' as const,
     },
     {
       href: '/unit',
@@ -57,6 +62,8 @@ export function PortalShell({
       shortLabel: 'Соединение',
       icon: Building2,
       visible: true,
+      badge: badges.unit,
+      badgeTone: 'gold' as const,
     },
     {
       href: '/profile',
@@ -64,6 +71,8 @@ export function PortalShell({
       shortLabel: 'Личное дело',
       icon: UserCheck,
       visible: true,
+      badge: 0,
+      badgeTone: 'gold' as const,
     },
     {
       href: '/command',
@@ -71,6 +80,8 @@ export function PortalShell({
       shortLabel: 'Пульт',
       icon: Sliders,
       visible: hasCommandAccess,
+      badge: badges.command,
+      badgeTone: 'alert' as const,
     },
     {
       href: '/docs',
@@ -78,8 +89,12 @@ export function PortalShell({
       shortLabel: 'Документы',
       icon: FileText,
       visible: true,
+      badge: badges.docs,
+      badgeTone: 'emerald' as const,
     },
   ].filter((item) => item.visible);
+
+  const totalAlerts = badges.command + badges.unit + badges.docs;
 
   const handleSignOut = async () => {
     const supabase = createClient();
@@ -89,6 +104,27 @@ export function PortalShell({
   };
 
   const rankName = profile.ranks?.name ?? 'Курсант';
+
+  const renderBadgePill = (count: number, tone: 'alert' | 'gold' | 'emerald') => {
+    if (!count || count <= 0) return null;
+    const toneClass =
+      tone === 'alert'
+        ? 'bg-[#E74C3C] text-[#F2F2F2]'
+        : tone === 'emerald'
+        ? 'bg-[#2ECC71] text-[#121316]'
+        : 'bg-[#C5A059] text-[#121316]';
+
+    return (
+      <span
+        className={clsx(
+          'ml-auto inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full px-1 font-mono text-[10px] font-bold leading-none animate-pulse',
+          toneClass
+        )}
+      >
+        {count > 99 ? '99+' : count}
+      </span>
+    );
+  };
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row">
@@ -169,12 +205,13 @@ export function PortalShell({
                 )}
                 <Icon
                   className={clsx(
-                    'h-4 w-4',
+                    'h-4 w-4 shrink-0',
                     active ? 'text-[#C5A059]' : 'text-[#8E929B]'
                   )}
                   strokeWidth={1.5}
                 />
-                <span>{item.label}</span>
+                <span className="truncate">{item.label}</span>
+                {renderBadgePill(item.badge, item.badgeTone)}
               </Link>
             );
           })}
@@ -236,9 +273,12 @@ export function PortalShell({
           type="button"
           onClick={() => setDrawerOpen(true)}
           aria-label="Открыть штабное меню"
-          className="rounded-[4px] border border-[#C5A059]/25 bg-[#1E2128] p-2 text-[#F2F2F2] active:scale-[0.96]"
+          className="relative rounded-[4px] border border-[#C5A059]/25 bg-[#1E2128] p-2 text-[#F2F2F2] active:scale-[0.96]"
         >
           <Menu className="h-4 w-4 text-[#C5A059]" strokeWidth={1.5} />
+          {totalAlerts > 0 && (
+            <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-[#E74C3C] ring-2 ring-[#181A1F] animate-pulse" />
+          )}
         </button>
       </header>
 
@@ -292,8 +332,9 @@ export function PortalShell({
                         : 'border-transparent text-[#8E929B]'
                     )}
                   >
-                    <Icon className="h-4 w-4 text-[#C5A059]" strokeWidth={1.5} />
-                    <span>{item.label}</span>
+                    <Icon className="h-4 w-4 text-[#C5A059] shrink-0" strokeWidth={1.5} />
+                    <span className="truncate">{item.label}</span>
+                    {renderBadgePill(item.badge, item.badgeTone)}
                   </Link>
                 );
               })}
@@ -346,6 +387,13 @@ export function PortalShell({
             const Icon = item.icon;
             const active =
               pathname === item.href || pathname.startsWith(`${item.href}/`);
+            const badgeBg =
+              item.badgeTone === 'alert'
+                ? 'bg-[#E74C3C] text-[#F2F2F2]'
+                : item.badgeTone === 'emerald'
+                ? 'bg-[#2ECC71] text-[#121316]'
+                : 'bg-[#C5A059] text-[#121316]';
+
             return (
               <Link
                 key={item.href}
@@ -358,13 +406,25 @@ export function PortalShell({
                 {active && (
                   <span className="absolute top-0 inset-x-2 h-[2px] bg-imperial-gold-grad" />
                 )}
-                <Icon
-                  className={clsx(
-                    'h-4 w-4',
-                    active ? 'text-[#C5A059]' : 'text-[#8E929B]'
+                <div className="relative">
+                  <Icon
+                    className={clsx(
+                      'h-4 w-4',
+                      active ? 'text-[#C5A059]' : 'text-[#8E929B]'
+                    )}
+                    strokeWidth={1.5}
+                  />
+                  {item.badge > 0 && (
+                    <span
+                      className={clsx(
+                        'absolute -top-1.5 -right-2.5 inline-flex min-w-[14px] h-[14px] items-center justify-center rounded-full px-1 font-mono text-[8px] font-bold leading-none animate-pulse ring-1 ring-[#181A1F]',
+                        badgeBg
+                      )}
+                    >
+                      {item.badge > 99 ? '99+' : item.badge}
+                    </span>
                   )}
-                  strokeWidth={1.5}
-                />
+                </div>
                 <span className="truncate max-w-[70px]">{item.shortLabel}</span>
               </Link>
             );
