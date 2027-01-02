@@ -73,6 +73,11 @@ export function CommandCenter({
     activeActor.department_code === 'ИГШ' ||
     Number(activeActor.rank_id ?? 0) >= 9;
 
+  const canReviewApps =
+    isHighCommand ||
+    activeActor.department_code === 'ИСО' ||
+    activeActor.attached_service === 'ИСО';
+
   const canAccessAsb =
     isHighCommand ||
     activeActor.department_code === 'ИСБ' ||
@@ -571,7 +576,7 @@ export function CommandCenter({
                           ).length;
                           return (
                             <option key={slot.code} value={slot.code}>
-                              {slot.code} • {slot.name} ({slot.reg}) [{currentCount}/{slot.limit}]
+                              {slot.label} [{currentCount}/{slot.cap}]
                             </option>
                           );
                         })}
@@ -653,10 +658,13 @@ export function CommandCenter({
             <CommandAsuQueue
               activeActor={activeActor}
               profiles={profiles}
-              pendingApps={pendingApps}
-              pendingReports={pendingReports}
+              applications={applications}
+              reports={reports}
+              isHighCommand={isHighCommand}
+              canReviewApps={canReviewApps}
+              onApplicationsChange={setApplications}
+              onReportsChange={setReports}
               refreshAll={refreshAll}
-              setFeedback={setFeedback}
             />
           )}
 
@@ -674,9 +682,10 @@ export function CommandCenter({
             <CommandAsuExtras
               mode={asuSubTab}
               activeActor={activeActor}
+              profiles={profiles}
               activeRoster={activeRoster}
+              defaultSelectedSoldierId={selectedSoldierId}
               refreshAll={refreshAll}
-              setFeedback={setFeedback}
             />
           )}
         </div>
@@ -695,7 +704,6 @@ export function CommandCenter({
           canAccessAsb={canAccessAsb}
           canAccessAsi={canAccessAsi}
           refreshAll={refreshAll}
-          setFeedback={setFeedback}
         />
       )}
     </div>
