@@ -44,8 +44,12 @@ export default function ScreeningPage() {
         router.replace('/hq');
         return;
       }
-      if (prof.onboarding_status === 'approved_rookie' || prof.onboarding_status === 'in_training_kmb') {
+      if (prof.onboarding_status === 'approved_rookie') {
         router.replace('/onboarding/register');
+        return;
+      }
+      if (prof.onboarding_status === 'in_training_kmb') {
+        router.replace('/unit');
         return;
       }
 
