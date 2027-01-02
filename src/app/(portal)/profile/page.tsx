@@ -167,7 +167,7 @@ export default function ProfilePage() {
       if (!prof || !active) return;
       setProfile(prof);
 
-      const currentOrder = Number(prof.rank_id ?? 1);
+      const currentOrder = Number(prof.rank_id ?? 0);
 
       const [rankRes, awardsRes, certsRes, discRes] = await Promise.all([
         supabase.from('ranks').select('*').eq('rank_order', currentOrder).maybeSingle(),
@@ -203,15 +203,17 @@ export default function ProfilePage() {
     );
   }
 
-  const rankOrder = Number(profile.rank_id ?? 1);
+  const rankOrder = Number(profile.rank_id ?? 0);
   const rankName =
-    rankInfo?.name || rankInfo?.title || (rankOrder === 10 ? 'Генерал-майор' : 'Рядовой');
-  const serviceNum = profile.service_number || profile.personal_number || 'ИГШ-001';
+    rankInfo?.name ||
+    rankInfo?.title ||
+    (rankOrder === 0 ? 'Курсант' : rankOrder === 10 ? 'Генерал-майор' : 'Рядовой');
+  const serviceNum = profile.service_number || profile.personal_number || 'Б/Н';
   const positionLabel =
     profile.position ||
     profile.position_title ||
     profile.vus_code ||
-    (rankOrder === 10 ? 'Главнокомандующий' : 'Стрелок');
+    (rankOrder === 0 ? 'Курсант (Обучение ИСИ)' : rankOrder === 10 ? 'Главнокомандующий' : 'Вне штата');
   const opsCount = Number(profile.operations_count ?? profile.ops_count ?? 0);
 
   const activeWarnings = disciplinary.filter(
@@ -251,11 +253,11 @@ export default function ProfilePage() {
           </div>
 
           <h1 className="text-2xl sm:text-3xl font-bold uppercase tracking-wider text-[#F2F2F2]">
-            {profile.callsign || 'СЕВЕР'}
+            {profile.callsign || 'БЕЗ ПОЗЫВНОГО'}
           </h1>
 
           <p className="text-sm text-[#8E929B]">
-            {profile.game_fio || 'Войсковой Владимир Викторович'}
+            {profile.game_fio || 'Не указано'}
           </p>
 
           <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
@@ -263,7 +265,7 @@ export default function ProfilePage() {
               {rankName}
             </span>
             <span className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-1 font-mono text-xs text-[#F2F2F2]">
-              {profile.department_code || 'ИГШ'}
+              {profile.department_code || 'ВНЕ СОЕДИНЕНИЯ (РЕЗЕРВ)'}
             </span>
             {profile.is_vrio && (
               <span className="rounded-[4px] border border-[#F39C12]/40 bg-[#F39C12]/10 px-3 py-1 font-mono text-xs text-[#F39C12]">
