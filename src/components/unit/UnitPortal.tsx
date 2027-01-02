@@ -21,6 +21,10 @@ import { IsiTicketsPanel } from '@/components/unit/IsiTicketsPanel';
 import { TicketChatBox } from '@/components/ui/TicketChatBox';
 import { UnitHandbookTab } from '@/components/unit/UnitHandbookTab';
 import { buildUnitLiveStatus } from '@/lib/summaryEngine';
+import {
+  DEPT_ROLES_CATALOG,
+  DEPT_SECONDARY_ROLES_CATALOG,
+} from '@/lib/commandCatalogs';
 
 interface UnitPortalProps {
   profile: Record<string, any>;
@@ -55,19 +59,19 @@ const UNIT_DETAILS: Record<string, UnitConfig> = {
       {
         title: 'Пехотное подразделение «Петроград» (15-й ОМСП)',
         mainRoles: 'Стрелок, Снайпер, Пулемётчик',
-        extraRoles: 'Оператор дронов, Водитель, Корректировщик, Медик, Командир',
+        extraRoles: 'Оператор дронов, Водитель, Корректировщик, Медик, Командир полка',
         desc: 'Общевойсковой бой, штурмовые действия, удержание опорных пунктов и зачистка застройки.',
       },
       {
         title: 'Танковое подразделение «Славянка» (10-й ОТП)',
-        mainRoles: 'Наводчик орудия, Механик-водитель',
-        extraRoles: 'Корректировщик, Командир',
+        mainRoles: 'Наводчик орудия ОБТ, Механик-водитель ОБТ',
+        extraRoles: 'Командир полка',
         desc: 'Бронетанковые прорывы, огневая поддержка пехоты и контрбатарейная борьба.',
       },
       {
         title: 'Артиллерийское подразделение «Орнамент» (20-й ОАП)',
-        mainRoles: 'Номер расчёта, Наводчик САУ/РСЗО',
-        extraRoles: 'Корректировщик, Командир',
+        mainRoles: 'Наводчик орудия САУ, Механик-водитель САУ',
+        extraRoles: 'Командир полка',
         desc: 'Огневое поражение укреплённых районов и подавление бронетехники с закрытых позиций.',
       },
     ],
@@ -82,20 +86,20 @@ const UNIT_DETAILS: Record<string, UnitConfig> = {
     subunits: [
       {
         title: 'Истребительное подразделение «Архангел» (7-й ОИП)',
-        mainRoles: 'Пилот истребительного экипажа, Штурман истребительного экипажа',
-        extraRoles: 'Регулировщик, Командир',
+        mainRoles: 'Пилот БС, Штурман БС',
+        extraRoles: 'Регулировщик, Командир полка',
         desc: 'Завоевание господства в воздухе, перехват авиации противника и прикрытие ударных групп.',
       },
       {
         title: 'Вертолётное подразделение «Фантом» (4-й ОВП)',
-        mainRoles: 'Пилот вертолётного экипажа, Штурман вертолётного экипажа',
-        extraRoles: 'Регулировщик, Командир',
+        mainRoles: 'Пилот БВ, Штурман БВ',
+        extraRoles: 'Регулировщик, Командир полка',
         desc: 'Огневая поддержка с малых высот, уничтожение бронетехники и прикрытие десанта.',
       },
       {
         title: 'Транспортное подразделение «Витязь» (10-й ОВТАП)',
-        mainRoles: 'Пилот авиационного судна',
-        extraRoles: 'Регулировщик, Командир',
+        mainRoles: 'Пилот ТС',
+        extraRoles: 'Регулировщик, Командир полка',
         desc: 'Воздушная переброска тактических групп, снабжение и эвакуация раненых.',
       },
     ],
@@ -111,19 +115,19 @@ const UNIT_DETAILS: Record<string, UnitConfig> = {
       {
         title: 'Отдел силовых операций «Мгла» (ОСО)',
         mainRoles: 'Стрелок ОСО, Снайпер ОСО, Пулемётчик ОСО',
-        extraRoles: 'Зенитчик, Медик, Командир',
+        extraRoles: 'Зенитчик, Медик, Командир отдела',
         desc: 'Глубинная разведка, диверсии в тылу противника, наведение авиации и спецоперации.',
       },
       {
         title: 'Отдел агентурных операций «Тьма» (ОАО)',
         mainRoles: 'Агент ОАО',
-        extraRoles: 'Командир',
+        extraRoles: 'Командир отдела',
         desc: 'Внешняя и внутренняя агентурная разведка, вербовка и выявление угроз Блоку.',
       },
       {
         title: 'Отдел психологических операций «Культ» (ОПО)',
         mainRoles: 'Агент ОПО',
-        extraRoles: 'Командир',
+        extraRoles: 'Командир отдела',
         desc: 'Информационно-психологическое воздействие и контрпропаганда.',
       },
     ],
@@ -138,19 +142,19 @@ const UNIT_DETAILS: Record<string, UnitConfig> = {
       {
         title: 'Отдел военной полиции (ОВП)',
         mainRoles: 'Общевойсковой инспектор',
-        extraRoles: 'Командир',
+        extraRoles: 'Командир отдела',
         desc: 'Надзор за соблюдением уставов, строевые смотры МТО и поддержание правопорядка.',
       },
       {
         title: 'Отдел военной контрразведки (ОВК)',
-        mainRoles: 'Прикреплённый куратор, Общевойсковой куратор',
-        extraRoles: 'Командир',
+        mainRoles: 'Куратор ИСК, Куратор ИВК, Куратор ИСпК, Общевойсковой куратор',
+        extraRoles: 'Командир отдела',
         desc: 'Защита государственной тайны, контрразведка и проверка кандидатов в закрытые контуры.',
       },
       {
         title: 'Отдел пограничной службы (ОПС)',
-        mainRoles: 'Стрелок-пограничник, Пулемётчик-пограничник, Снайпер-пограничник',
-        extraRoles: 'Медик, Командир',
+        mainRoles: 'Стрелок-пограничник, Пулемётчик, Снайпер',
+        extraRoles: 'Командир отдела',
         desc: 'Охрана рубежей и обеспечение Режима пресечения иностранной интервенции (РПИИ).',
       },
     ],
@@ -166,13 +170,13 @@ const UNIT_DETAILS: Record<string, UnitConfig> = {
       {
         title: 'Отдел обучения курсантского состава (ООКС)',
         mainRoles: 'Инструктор ООКС',
-        extraRoles: 'Начальник отдела / Командир',
+        extraRoles: 'Не предусмотрены (ИСИ-Т №001)',
         desc: 'Индивидуальная подготовка по программам КМБ, КПС и КУС (срок принятия тикета — до 48 часов).',
       },
       {
         title: 'Отдел обучения личного состава (ООЛС)',
         mainRoles: 'Инструктор ООЛС',
-        extraRoles: 'Начальник отдела / Командир',
+        extraRoles: 'Не предусмотрены (ИСИ-Т №001)',
         desc: 'Плановые полевые учения, слаживание экипажей и аттестация на звание Сержант.',
       },
     ],
@@ -187,14 +191,14 @@ const UNIT_DETAILS: Record<string, UnitConfig> = {
     subunits: [
       {
         title: 'Отдел кадрового обеспечения (ОКО)',
-        mainRoles: 'Сотрудник ОКО / Вербовщик',
-        extraRoles: 'Начальник отдела / Командир',
+        mainRoles: 'Сотрудник ОКО',
+        extraRoles: 'Начальник отдела',
         desc: 'Рекрутинг игроков (РФ/РБ, от 16 лет) по 6-этапному алгоритму и адаптация новобранцев.',
       },
       {
         title: 'Отдел информационного обеспечения (ОИО)',
-        mainRoles: 'Военный корреспондент / Модератор',
-        extraRoles: 'Начальник отдела / Командир',
+        mainRoles: 'Сотрудник ОИО',
+        extraRoles: 'Начальник отдела',
         desc: 'Фото/видеорепортажи с операций, ведение Telegram/TikTok ресурсов и инфобезопасность.',
       },
     ],
@@ -208,8 +212,8 @@ const UNIT_DETAILS: Record<string, UnitConfig> = {
     subunits: [
       {
         title: 'Командный центр ИГШ',
-        mainRoles: 'Главнокомандующий, Начальник ИГШ, Командующие корпусами, Начальники служб',
-        extraRoles: 'Офицер штаба',
+        mainRoles: 'Главнокомандующий 8-го ОТО, Начальник ИГШ, Командующие корпусами, Начальники служб',
+        extraRoles: 'Выведены из линейного штата (ИГШ-П №001)',
         desc: 'Стратегическое руководство 8-м ОТО, утверждение месячных планов и координация командировок.',
       },
     ],
@@ -269,8 +273,24 @@ export function UnitPortal({
     [selectedUnit, allProfiles]
   );
 
+  // Доступные основные и дополнительные должности для рапорта в выбранном соединении
+  const unitRoleOptions = useMemo(() => {
+    const main = (DEPT_ROLES_CATALOG[selectedUnit] || []).map((r) => ({
+      value: `${r} (Основная должность)`,
+      label: `${r} — [Основная штатная должность]`,
+    }));
+    const extra = (DEPT_SECONDARY_ROLES_CATALOG[selectedUnit] || []).map((r) => ({
+      value: `${r} (Доп. должность / совмещение)`,
+      label: `${r} — [Дополнительная должность / совмещение]`,
+    }));
+    return [...extra, ...main];
+  }, [selectedUnit]);
+
   const [repKind, setRepKind] = useState<'join' | 'transfer' | 'role'>('join');
   const [targetSubunit, setTargetSubunit] = useState(unitData.subunits[0]?.title || '');
+  const [selectedDesiredRole, setSelectedDesiredRole] = useState(
+    unitRoleOptions[0]?.value || ''
+  );
   const [fromSubunit, setFromSubunit] = useState(unitData.subunits[0]?.title || '');
   const [qualitiesOrReason, setQualitiesOrReason] = useState('');
   const [hasVusAnswer, setHasVusAnswer] = useState('Да, подтверждено сертификатом ИСИ');
@@ -295,6 +315,15 @@ export function UnitPortal({
     const nextDetails = UNIT_DETAILS[code];
     setTargetSubunit(nextDetails?.subunits[0]?.title || '');
     setFromSubunit(nextDetails?.subunits[0]?.title || '');
+
+    const nextMain = (DEPT_ROLES_CATALOG[code] || []).map(
+      (r) => `${r} (Основная должность)`
+    );
+    const nextExtra = (DEPT_SECONDARY_ROLES_CATALOG[code] || []).map(
+      (r) => `${r} (Доп. должность / совмещение)`
+    );
+    const allNextRoles = [...nextExtra, ...nextMain];
+    setSelectedDesiredRole(allNextRoles[0] || '');
   };
 
   const handleSendUnitReport = async (e: React.FormEvent) => {
@@ -315,13 +344,15 @@ export function UnitPortal({
         : 'Подразделение (' + unitMeta.subLabel + ')';
 
     const reasonKey =
-      repKind === 'transfer' ? 'Причина перевода' : 'Личностные качества';
+      repKind === 'transfer' ? 'Причина перевода' : 'Личностные качества / Обоснование';
+
+    const chosenTarget = repKind === 'role' ? selectedDesiredRole : targetSubunit;
 
     const payload: Record<string, any> = {
       Ник: profile.discord_username || '—',
       Позывной: profile.callsign || '—',
       ...(repKind === 'transfer' ? { Откуда: fromSubunit } : {}),
-      [roleKey]: targetSubunit,
+      [roleKey]: chosenTarget,
       [reasonKey]: qualitiesOrReason.trim(),
       ...(unitData.requiresVusOnReport && repKind !== 'role'
         ? { 'Наличие ВУС': hasVusAnswer }
@@ -370,7 +401,7 @@ export function UnitPortal({
           Вы ещё не зачислены в штат соединения
         </div>
         <p className="text-xs text-[#8E929B]">
-          Подайте рапорт на вступление в разделе «Документы ➔ Рапорты и ИСБ» после получения ВУС.
+          Подайте рапорт на вступление в разделе «Документы ➔ Рапорты и заявления» после получения ВУС.
         </p>
       </TacticalCard>
     );
@@ -551,7 +582,8 @@ export function UnitPortal({
                               key={m.id}
                               className="rounded-[2px] border border-[#C5A059]/30 bg-[#121316] px-2 py-0.5 font-mono text-[10px] text-[#DFC07A]"
                             >
-                              {m.callsign || 'Боец'} ({m.position || m.position_title || 'Штат'})
+                              {m.callsign || 'Боец'} ({m.position || m.position_title || 'Штат'}
+                              {m.secondary_position ? ` / ${m.secondary_position}` : ''})
                             </span>
                           ))}
                         </div>
@@ -597,17 +629,19 @@ export function UnitPortal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {unitMembers.map((m) => (
                   <TacticalCard key={m.id} className="p-3.5 flex items-center justify-between gap-2">
-                    <div>
-                      <div className="text-xs font-bold uppercase text-[#F2F2F2]">
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold uppercase text-[#F2F2F2] truncate">
                         {m.callsign || 'Без позывного'}
                         {m.squad_unit ? ` • [${m.squad_unit}]` : ''}
                       </div>
-                      <div className="text-[11px] text-[#8E929B]">
-                        {m.position || m.position_title || 'В штате'} • {m.game_fio || '—'}
+                      <div className="text-[11px] text-[#8E929B] truncate">
+                        {m.position || m.position_title || 'В штате'}
+                        {m.secondary_position ? ` + [Доп.: ${m.secondary_position}]` : ''} •{' '}
+                        {m.game_fio || '—'}
                       </div>
                     </div>
-                    <span className="font-mono text-[10px] text-[#C5A059]">
-                      {m.service_number || selectedUnit}
+                    <span className="shrink-0 font-mono text-[10px] text-[#C5A059]">
+                      {m.service_number || m.badge_number || selectedUnit}
                     </span>
                   </TacticalCard>
                 ))}
@@ -679,18 +713,21 @@ export function UnitPortal({
               <div>
                 <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
                   {repKind === 'role'
-                    ? 'ЖЕЛАЕМАЯ ДОЛЖНОСТЬ (ОСНОВНАЯ / 1 ДОПОЛНИТЕЛЬНАЯ) *'
+                    ? 'ЖЕЛАЕМАЯ ДОЛЖНОСТЬ (ОСНОВНАЯ / ДОП. СОВМЕЩЕНИЕ) *'
                     : 'ЖЕЛАЕМОЕ ПОДРАЗДЕЛЕНИЕ (' + unitMeta.subLabel.toUpperCase() + ') *'}
                 </label>
                 {repKind === 'role' ? (
-                  <input
-                    type="text"
-                    required
-                    value={targetSubunit}
-                    onChange={(e) => setTargetSubunit(e.target.value)}
-                    placeholder="Напр.: Медик, Оператор дронов, Командир..."
-                    className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                  />
+                  <select
+                    value={selectedDesiredRole}
+                    onChange={(e) => setSelectedDesiredRole(e.target.value)}
+                    className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#DFC07A]"
+                  >
+                    {unitRoleOptions.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
                 ) : (
                   <select
                     value={targetSubunit}
