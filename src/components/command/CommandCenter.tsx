@@ -17,6 +17,8 @@ import { CommandAsuQueue } from '@/components/command/CommandAsuQueue';
 import { CommandAsuExtras } from '@/components/command/CommandAsuExtras';
 import {
   DEPT_ROLES_CATALOG,
+  DEPT_SECONDARY_ROLES_CATALOG,
+  POSITIONAL_AUTO_TIER,
   TACTICAL_SLOTS_CATALOG,
   computeNextBadgeNumber,
 } from '@/lib/commandCatalogs';
@@ -88,12 +90,10 @@ export function CommandCenter({
     activeActor.department_code === 'ИСИ' ||
     activeActor.attached_service === 'ИСИ';
 
-  // Все профили для выпадающего списка в Кадровом приказе (кроме ЧС)
   const assignableRoster = useMemo(() => {
     return profiles.filter((p) => p.onboarding_status !== 'blacklisted');
   }, [profiles]);
 
-  // Действующий штат Объединения (только зачисленные в соединения бойцы в строю)
   const activeRoster = useMemo(() => {
     return profiles.filter(
       (p) =>
@@ -117,6 +117,9 @@ export function CommandCenter({
       selectedSoldier?.position_title ||
       DEPT_ROLES_CATALOG[selectedSoldier?.department_code || 'ИСК']?.[0] ||
       'Стрелок'
+  );
+  const [editSecondaryPosition, setEditSecondaryPosition] = useState(
+    selectedSoldier?.secondary_position || ''
   );
   const [editSquadUnit, setEditSquadUnit] = useState(selectedSoldier?.squad_unit || '');
   const [editBadge, setEditBadge] = useState(
@@ -143,6 +146,7 @@ export function CommandCenter({
     setEditDept(dept);
     setEditAttachedService(s.attached_service || '');
     setEditPosition(roles.includes(currentPos) ? currentPos : roles[0]);
+    setEditSecondaryPosition(s.secondary_position || '');
     setEditSquadUnit(s.squad_unit || '');
     setEditBadge(existingBadge || computeNextBadgeNumber(dept, activeRoster, s.id));
     setEditSorties(Number(s.combat_sorties ?? 0));
@@ -154,10 +158,19 @@ export function CommandCenter({
     setEditDept(newDept);
     const roles = DEPT_ROLES_CATALOG[newDept] || ['Военнослужащий'];
     setEditPosition(roles[0]);
+    setEditSecondaryPosition('');
     setEditSquadUnit('');
     const currentExisting = selectedSoldier?.badge_number || selectedSoldier?.service_number || '';
     if (!currentExisting || !currentExisting.startsWith(`${newDept}-`)) {
       setEditBadge(computeNextBadgeNumber(newDept, activeRoster, selectedSoldier?.id));
+    }
+  };
+
+  const handleChangeSecondaryRole = (secRole: string) => {
+    setEditSecondaryPosition(secRole);
+    const autoTier = POSITIONAL_AUTO_TIER[secRole];
+    if (autoTier && editRankId < autoTier) {
+      setEditRankId(autoTier);
     }
   };
 
@@ -226,6 +239,7 @@ export function CommandCenter({
         ? 'Исключён (ЧС Блока)'
         : 'Уволен из рядов 8-го ОТО'
       : editPosition.trim();
+    const finalSecPos = isSeparated || isIgshMember ? null : editSecondaryPosition.trim() || null;
 
     const finalBadge = isSeparated
       ? null
@@ -243,6 +257,7 @@ export function CommandCenter({
       attached_service: finalAttached,
       position: finalPos,
       position_title: finalPos,
+      secondary_position: finalSecPos,
       badge_number: finalBadge,
       service_number: finalBadge,
       combat_sorties: Number(editSorties) || 0,
@@ -276,7 +291,9 @@ export function CommandCenter({
           ? `Военнослужащий ${editCallsign} исключён и занесён в Реестр ЧС Блока.`
           : isDismissed
           ? `Военнослужащий ${editCallsign} уволен из действующего штата.`
-          : `Кадровый приказ утверждён: ${editCallsign} (${finalBadge}) • ${finalDept} • ${finalPos}.`,
+          : `Кадровый приказ утверждён: ${editCallsign} (${finalBadge}) • ${finalDept} • ${finalPos}${
+              finalSecPos ? ` + [Доп.: ${finalSecPos}]` : ''
+            }.`,
       });
       await refreshAll();
     }
@@ -291,6 +308,7 @@ export function CommandCenter({
   ).length;
 
   const availableRoles = DEPT_ROLES_CATALOG[editDept] || ['Военнослужащий'];
+  const availableSecondaryRoles = DEPT_SECONDARY_ROLES_CATALOG[editDept] || [];
   const availableSlots = TACTICAL_SLOTS_CATALOG.filter((s) => s.dept === editDept);
 
   return (
@@ -542,7 +560,7 @@ export function CommandCenter({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block font-mono text-[10px] text-[#8E929B] mb-1">
-                        ШТАТНАЯ ДОЛЖНОСТЬ ({editDept})
+                        ОСНОВНАЯ ШТАТНАЯ ДОЛЖНОСТЬ ({editDept})
                       </label>
                       <select
                         value={editPosition}
@@ -559,29 +577,53 @@ export function CommandCenter({
 
                     <div>
                       <label className="block font-mono text-[10px] text-[#8E929B] mb-1">
-                        ТАКТИЧЕСКАЯ ЕДИНИЦА (35 СЛОТОВ)
+                        ДОПОЛНИТЕЛЬНАЯ ДОЛЖНОСТЬ (СОВМЕЩЕНИЕ)
                       </label>
                       <select
-                        value={editSquadUnit}
-                        onChange={(e) => setEditSquadUnit(e.target.value)}
-                        className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
+                        value={editSecondaryPosition}
+                        onChange={(e) => handleChangeSecondaryRole(e.target.value)}
+                        disabled={availableSecondaryRoles.length === 0}
+                        className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2] disabled:opacity-50"
                       >
-                        <option value="">[Не закреплён за слотом / Управление]</option>
-                        {availableSlots.map((slot) => {
-                          const currentCount = activeRoster.filter(
-                            (p) =>
-                              p.department_code === slot.dept &&
-                              (p.squad_unit === slot.code ||
-                                String(p.squad_unit || '').startsWith(slot.code + ' '))
-                          ).length;
-                          return (
-                            <option key={slot.code} value={slot.code}>
-                              {slot.label} [{currentCount}/{slot.cap}]
-                            </option>
-                          );
-                        })}
+                        <option value="">
+                          {availableSecondaryRoles.length === 0
+                            ? '[Не предусмотрено в ' + editDept + ']'
+                            : '[Без дополнительной должности]'}
+                        </option>
+                        {availableSecondaryRoles.map((secRole) => (
+                          <option key={secRole} value={secRole}>
+                            {secRole}
+                            {POSITIONAL_AUTO_TIER[secRole] ? ' (должностное звание Майор)' : ''}
+                          </option>
+                        ))}
                       </select>
                     </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-mono text-[10px] text-[#8E929B] mb-1">
+                      ТАКТИЧЕСКАЯ ЕДИНИЦА (35 СЛОТОВ)
+                    </label>
+                    <select
+                      value={editSquadUnit}
+                      onChange={(e) => setEditSquadUnit(e.target.value)}
+                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
+                    >
+                      <option value="">[Не закреплён за слотом / Управление]</option>
+                      {availableSlots.map((slot) => {
+                        const currentCount = activeRoster.filter(
+                          (p) =>
+                            p.department_code === slot.dept &&
+                            (p.squad_unit === slot.code ||
+                              String(p.squad_unit || '').startsWith(slot.code + ' '))
+                        ).length;
+                        return (
+                          <option key={slot.code} value={slot.code}>
+                            {slot.label} [{currentCount}/{slot.cap}]
+                          </option>
+                        );
+                      })}
+                    </select>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
