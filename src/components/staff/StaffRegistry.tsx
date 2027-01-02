@@ -3,9 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Users,
-  Shield,
   Search,
-  Radio,
   Calendar,
   CheckCircle2,
   XCircle,
@@ -16,6 +14,8 @@ import {
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { TacticalCard } from '@/components/ui/TacticalCard';
+import { TACTICAL_SLOTS_CATALOG } from '@/lib/commandCatalogs';
+import { buildSubunitsSummary } from '@/lib/summaryEngine';
 
 interface StaffRegistryProps {
   currentUserProfile: Record<string, any>;
@@ -47,50 +47,43 @@ const DEPT_PRIORITY: Record<string, number> = {
   ИСО: 7,
 };
 
-const TACTICAL_UNITS_35 = [
-  // ИСК: 15-й ОМСП «Петроград» (3)
-  { dept: 'ИСК', reg: '15-й ОМСП «Петроград»', code: 'П-1', name: '1-й пехотный отряд', tech: 'G TIGER / BRT-80A', limit: 10, secret: false },
-  { dept: 'ИСК', reg: '15-й ОМСП «Петроград»', code: 'П-2', name: '2-й пехотный отряд', tech: 'I-LMV / BPM-2', limit: 10, secret: false },
-  { dept: 'ИСК', reg: '15-й ОМСП «Петроград»', code: 'П-3', name: '3-й пехотный отряд', tech: 'TAYFUN / KAMAZ', limit: 10, secret: false },
-  // ИСК: 10-й ОТП «Славянка» (6)
-  { dept: 'ИСК', reg: '10-й ОТП «Славянка»', code: 'Т-1', name: '1-й танковый экипаж', tech: 'ОБТ T-84', limit: 2, secret: false },
-  { dept: 'ИСК', reg: '10-й ОТП «Славянка»', code: 'Т-2', name: '2-й танковый экипаж', tech: 'ОБТ T-84', limit: 2, secret: false },
-  { dept: 'ИСК', reg: '10-й ОТП «Славянка»', code: 'Т-3', name: '3-й танковый экипаж', tech: 'ОБТ T-84', limit: 2, secret: false },
-  { dept: 'ИСК', reg: '10-й ОТП «Славянка»', code: 'Т-4', name: '4-й танковый экипаж', tech: 'ОБТ T-84', limit: 2, secret: false },
-  { dept: 'ИСК', reg: '10-й ОТП «Славянка»', code: 'Т-5', name: '5-й танковый экипаж', tech: 'ОБТ T-84', limit: 2, secret: false },
-  { dept: 'ИСК', reg: '10-й ОТП «Славянка»', code: 'Т-6', name: '6-й танковый экипаж', tech: 'ОБТ T-84', limit: 2, secret: false },
-  // ИСК: 20-й ОАП «Орнамент» (6)
-  { dept: 'ИСК', reg: '20-й ОАП «Орнамент»', code: 'А-1', name: '1-й арт. расчёт (резерв)', tech: 'САУ T-155F', limit: 2, secret: false },
-  { dept: 'ИСК', reg: '20-й ОАП «Орнамент»', code: 'А-2', name: '2-й арт. расчёт (резерв)', tech: 'САУ T-155F', limit: 2, secret: false },
-  { dept: 'ИСК', reg: '20-й ОАП «Орнамент»', code: 'А-3', name: '3-й арт. расчёт (резерв)', tech: 'САУ T-155F', limit: 2, secret: false },
-  { dept: 'ИСК', reg: '20-й ОАП «Орнамент»', code: 'А-4', name: '4-й арт. расчёт (резерв)', tech: 'САУ T-155F', limit: 2, secret: false },
-  { dept: 'ИСК', reg: '20-й ОАП «Орнамент»', code: 'А-5', name: '5-й арт. расчёт (резерв)', tech: 'САУ T-155F', limit: 2, secret: false },
-  { dept: 'ИСК', reg: '20-й ОАП «Орнамент»', code: 'А-6', name: '6-й арт. расчёт (резерв)', tech: 'САУ T-155F', limit: 2, secret: false },
-  // ИВК: 7-й ОИП «Архангел» (5)
-  { dept: 'ИВК', reg: '7-й ОИП «Архангел»', code: 'И-1', name: '1-й истребительный экипаж', tech: 'Истребитель БС', limit: 2, secret: false },
-  { dept: 'ИВК', reg: '7-й ОИП «Архангел»', code: 'И-2', name: '2-й истребительный экипаж', tech: 'Истребитель БС', limit: 2, secret: false },
-  { dept: 'ИВК', reg: '7-й ОИП «Архангел»', code: 'И-3', name: '3-й истребительный экипаж', tech: 'Истребитель БС', limit: 2, secret: false },
-  { dept: 'ИВК', reg: '7-й ОИП «Архангел»', code: 'И-4', name: '4-й истребительный экипаж', tech: 'Истребитель БС', limit: 2, secret: false },
-  { dept: 'ИВК', reg: '7-й ОИП «Архангел»', code: 'И-5', name: '5-й истребительный экипаж', tech: 'Истребитель БС', limit: 2, secret: false },
-  // ИВК: 4-й ОВП ИВК «Фантом» (5)
-  { dept: 'ИВК', reg: '4-й ОВП ИВК «Фантом»', code: 'В-1', name: '1-й вертолётный экипаж', tech: 'Ударный К-52', limit: 2, secret: false },
-  { dept: 'ИВК', reg: '4-й ОВП ИВК «Фантом»', code: 'В-2', name: '2-й вертолётный экипаж', tech: 'Ударный К-52', limit: 2, secret: false },
-  { dept: 'ИВК', reg: '4-й ОВП ИВК «Фантом»', code: 'В-3', name: '3-й вертолётный экипаж', tech: 'Ударный К-52', limit: 2, secret: false },
-  { dept: 'ИВК', reg: '4-й ОВП ИВК «Фантом»', code: 'В-4', name: '4-й вертолётный экипаж', tech: 'Ударный К-52', limit: 2, secret: false },
-  { dept: 'ИВК', reg: '4-й ОВП ИВК «Фантом»', code: 'В-5', name: '5-й вертолётный экипаж', tech: 'Ударный К-52', limit: 2, secret: false },
-  // ИВК: 10-й ОВТАП «Витязь» (5)
-  { dept: 'ИВК', reg: '10-й ОВТАП «Витязь»', code: 'ТБ-1', name: '1-й транспортный борт', tech: 'М-17 / CRG-130', limit: 1, secret: false },
-  { dept: 'ИВК', reg: '10-й ОВТАП «Витязь»', code: 'ТБ-2', name: '2-й транспортный борт', tech: 'М-17 / CRG-130', limit: 1, secret: false },
-  { dept: 'ИВК', reg: '10-й ОВТАП «Витязь»', code: 'ТБ-3', name: '3-й транспортный борт', tech: 'М-17 / CRG-130', limit: 1, secret: false },
-  { dept: 'ИВК', reg: '10-й ОВТАП «Витязь»', code: 'ТБ-4', name: '4-й транспортный борт', tech: 'М-17 / CRG-130', limit: 1, secret: false },
-  { dept: 'ИВК', reg: '10-й ОВТАП «Витязь»', code: 'ТБ-5', name: '5-й транспортный борт', tech: 'М-17 / CRG-130', limit: 1, secret: false },
-  // ИСпК: Закрытый контур (5)
-  { dept: 'ИСпК', reg: 'ОСО «Мгла»', code: 'ОСО-1', name: '1-й отряд СпН', tech: 'Спецтранспорт ОСО', limit: 5, secret: true },
-  { dept: 'ИСпК', reg: 'ОСО «Мгла»', code: 'ОСО-2', name: '2-й отряд СпН', tech: 'Спецтранспорт ОСО', limit: 5, secret: true },
-  { dept: 'ИСпК', reg: 'ОАО «Тьма»', code: 'ОАО-1', name: '1-я агентурная сеть', tech: 'Закрытый контур', limit: 2, secret: true },
-  { dept: 'ИСпК', reg: 'ОАО «Тьма»', code: 'ОАО-2', name: '2-я агентурная сеть', tech: 'Закрытый контур', limit: 2, secret: true },
-  { dept: 'ИСпК', reg: 'ОПО «Культ»', code: 'ОПО-1', name: '1-я группа ПсО', tech: 'Закрытый контур', limit: 2, secret: true },
-];
+const UNIT_TECH_MAP: Record<string, string> = {
+  'П-1': 'G TIGER / BRT-80A',
+  'П-2': 'I-LMV / BPM-2',
+  'П-3': 'TAYFUN / KAMAZ',
+  'Т-1': 'ОБТ T-84',
+  'Т-2': 'ОБТ T-84',
+  'Т-3': 'ОБТ T-84',
+  'Т-4': 'ОБТ T-84',
+  'Т-5': 'ОБТ T-84',
+  'Т-6': 'ОБТ T-84',
+  'А-1': 'САУ T-155F',
+  'А-2': 'САУ T-155F',
+  'А-3': 'САУ T-155F',
+  'А-4': 'САУ T-155F',
+  'А-5': 'САУ T-155F',
+  'А-6': 'САУ T-155F',
+  'И-1': 'Истребитель БС',
+  'И-2': 'Истребитель БС',
+  'И-3': 'Истребитель БС',
+  'И-4': 'Истребитель БС',
+  'И-5': 'Истребитель БС',
+  'В-1': 'Ударный К-52',
+  'В-2': 'Ударный К-52',
+  'В-3': 'Ударный К-52',
+  'В-4': 'Ударный К-52',
+  'В-5': 'Ударный К-52',
+  'ТБ-1': 'М-17 / CRG-130',
+  'ТБ-2': 'М-17 / CRG-130',
+  'ТБ-3': 'М-17 / CRG-130',
+  'ТБ-4': 'М-17 / CRG-130',
+  'ТБ-5': 'М-17 / CRG-130',
+  'ОСО-1': 'Спецтранспорт ОСО',
+  'ОСО-2': 'Спецтранспорт ОСО',
+  'ОАО-1': 'Закрытый контур',
+  'ОАО-2': 'Закрытый контур',
+  'ОПО-1': 'Закрытый контур',
+};
 
 const ALERT_BADGES: Record<string, { label: string; style: string; desc: string }> = {
   ПОВСЕДНЕВНЫЙ: {
@@ -119,23 +112,6 @@ const ALERT_BADGES: Record<string, { label: string; style: string; desc: string 
     desc: 'Блокирование и подавление иностранных формирований на российских серверах (ОПС ИСБ).',
   },
 };
-
-function calcRegimentStatus(regName: string, count: number): string {
-  if (count <= 0) return 'Не сформирован';
-  if (regName.includes('15-й ОМСП')) {
-    return count >= 16 ? 'Рота' : count >= 8 ? 'Взвод' : 'Отделение';
-  }
-  if (regName.includes('10-й ОТП') || regName.includes('20-й ОАП')) {
-    return count >= 11 ? 'Рота' : count >= 5 ? 'Взвод' : 'Отделение';
-  }
-  if (regName.includes('7-й ОИП') || regName.includes('4-й ОВП ИВК')) {
-    return count >= 9 ? 'Полк' : count >= 5 ? 'Эскадрилья' : 'Звено';
-  }
-  if (regName.includes('10-й ОВТАП')) {
-    return count >= 5 ? 'Полк' : count >= 3 ? 'Эскадрилья' : 'Звено';
-  }
-  return 'В строю';
-}
 
 export function StaffRegistry({
   currentUserProfile,
@@ -211,7 +187,10 @@ export function StaffRegistry({
   const activeRoster = useMemo(() => {
     return profiles
       .filter((p) => {
-        if (p.onboarding_status === 'blacklisted') return false;
+        if (p.onboarding_status === 'blacklisted' || p.onboarding_status === 'dismissed') {
+          return false;
+        }
+        if (!p.callsign && !p.department_code) return false;
         if (!p.callsign && p.onboarding_status === 'pending_screening') return false;
         return true;
       })
@@ -222,6 +201,11 @@ export function StaffRegistry({
         return Number(b.rank_id ?? 0) - Number(a.rank_id ?? 0);
       });
   }, [profiles]);
+
+  const subunitsSummary = useMemo(
+    () => buildSubunitsSummary(activeRoster),
+    [activeRoster]
+  );
 
   const filteredRoster = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -309,7 +293,6 @@ export function StaffRegistry({
 
   return (
     <div className="space-y-5">
-      {/* ОПЕРАТИВНЫЙ ДАШБОРД И СИГНАЛ ГОТОВНОСТИ */}
       <TacticalCard className="p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#C5A059]/20 pb-4">
           <div className="flex items-center gap-3">
@@ -341,7 +324,6 @@ export function StaffRegistry({
           {initialAlertStatus?.message || alertMeta.desc}
         </p>
 
-        {/* СЧЁТЧИКИ СОСТАВА */}
         <div className="mt-4 grid grid-cols-3 gap-2.5 text-center font-mono">
           <div className="rounded-[4px] border border-[#C5A059]/20 bg-[#121316] p-2.5">
             <div className="text-[10px] uppercase text-[#8E929B]">В СТРОЮ</div>
@@ -357,7 +339,6 @@ export function StaffRegistry({
           </div>
         </div>
 
-        {/* ПЕРЕКЛЮЧАТЕЛЬ РЕЖИМОВ ШТАБА */}
         <div className="mt-4 grid grid-cols-3 gap-2 font-mono text-[11px]">
           <button
             type="button"
@@ -400,7 +381,6 @@ export function StaffRegistry({
         </div>
       </TacticalCard>
 
-      {/* РЕЖИМ 1: ЛИЧНЫЙ СОСТАВ И ФИЛЬТРЫ */}
       {hqView === 'roster' && (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row gap-2.5">
@@ -504,73 +484,66 @@ export function StaffRegistry({
         </div>
       )}
 
-      {/* РЕЖИМ 2: СЕТКА 35 ТАКТИЧЕСКИХ ЕДИНИЦ (ШТАТНЫЙ СТРОЙ) */}
       {hqView === 'units' && (
         <div className="space-y-3">
-          {TACTICAL_UNITS_35.map((unit) => {
-            const isMasked = unit.secret && !canSeeSecretIspk;
+          {TACTICAL_SLOTS_CATALOG.map((unit) => {
+            const isSecret = unit.dept === 'ИСпК';
+            const isMasked = isSecret && !canSeeSecretIspk;
             const members = activeRoster.filter(
               (p) =>
                 p.department_code === unit.dept &&
                 (p.squad_unit === unit.code ||
-                  String(p.squad_unit || '').startsWith(unit.code + ' '))
+                  String(p.squad_unit || '').startsWith(`${unit.code} `))
             );
-            const regTotal = activeRoster.filter(
-              (p) => p.department_code === unit.dept && p.sub_unit === unit.reg
-            ).length;
-            const regStatus = calcRegimentStatus(unit.reg, regTotal);
+            const subInfo = subunitsSummary.find((s) => s.unitCodes.includes(unit.code));
+            const regName = subInfo?.name || unit.dept;
+            const regStatus = subInfo?.status || 'Не сформирован';
 
             const readiness =
               members.length === 0
                 ? { label: 'В РЕЗЕРВЕ', color: 'text-[#8E929B]' }
-                : members.length < unit.limit
+                : members.length < unit.cap
                 ? { label: 'НЕПОЛНЫЙ', color: 'text-[#F39C12]' }
                 : { label: 'БОЕГОТОВ', color: 'text-[#2ECC71]' };
 
             return (
               <TacticalCard key={unit.code} className="p-4 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
-                  <span className="text-[#C5A059] font-bold">
-                    {unit.dept} • {unit.reg} [{regStatus}]
-                  </span>
-                  <span className={`font-bold ${readiness.color}`}>
-                    {readiness.label} ({members.length}/{unit.limit})
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
+                  <div>
+                    <span className="font-mono text-xs font-bold text-[#C5A059]">{unit.dept}</span>
+                    <span className="mx-2 text-white/20">•</span>
+                    <span className="text-xs font-semibold text-[#F2F2F2]">{regName}</span>
+                    <span className="ml-2 font-mono text-[10px] text-[#DFC07A]">[{regStatus}]</span>
+                  </div>
+                  <span className={`font-mono text-[10px] font-bold ${readiness.color}`}>
+                    {readiness.label} ({members.length}/{unit.cap})
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-[#F2F2F2]">
-                    {unit.code} — {unit.name}
+                  <span className="font-bold text-[#F2F2F2]">{unit.label}</span>
+                  <span className="font-mono text-[10px] text-[#8E929B]">
+                    {UNIT_TECH_MAP[unit.code] || 'Штатное оснащение'}
                   </span>
-                  <span className="font-mono text-[10px] text-[#8E929B]">{unit.tech}</span>
                 </div>
 
-                {isMasked ? (
-                  <div className="rounded-[4px] bg-[#121316] p-2 font-mono text-[11px] text-[#C5A059] flex items-center gap-1.5">
-                    <Lock className="h-3.5 w-3.5" />
-                    <span>[ЗАКРЫТЫЙ КОНТУР] • Личный состав зашифрован</span>
-                  </div>
-                ) : members.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {members.map((m) => (
-                      <span
-                        key={m.id}
-                        className="rounded-[4px] border border-[#C5A059]/30 bg-[#121316] px-2.5 py-1 font-mono text-[11px] text-[#DFC07A]"
-                      >
-                        {m.callsign} ({m.position || 'Боец'})
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-[11px] text-[#8E929B]">Слоты свободны</div>
-                )}
+                <div className="text-xs text-[#8E929B]">
+                  {isMasked ? (
+                    <span className="font-mono text-[#C5A059]">[ЗАКРЫТЫЙ КОНТУР // ИСпК]</span>
+                  ) : members.length === 0 ? (
+                    'Слоты свободны'
+                  ) : (
+                    members
+                      .map((m) => `${m.callsign} (${m.position || m.position_title || 'Штат'})`)
+                      .join(', ')
+                  )}
+                </div>
               </TacticalCard>
             );
           })}
         </div>
       )}
 
-      {/* РЕЖИМ 3: ЛЕНТА ВОЕННЫХ СБОРОВ (4 РЕГЛАМЕНТА) */}
       {hqView === 'assemblies' && (
         <div className="space-y-4">
           {canCreateAssembly && (
@@ -578,75 +551,75 @@ export function StaffRegistry({
               <button
                 type="button"
                 onClick={() => setShowNewAssembly(!showNewAssembly)}
-                className="flex items-center gap-1.5 rounded-[4px] bg-imperial-gold-grad px-3.5 py-2 font-mono text-xs font-bold uppercase text-[#121316]"
+                className="flex items-center gap-1.5 rounded-[4px] bg-imperial-gold-grad px-4 py-2 font-mono text-xs font-bold uppercase text-[#121316]"
               >
                 <Plus className="h-4 w-4" />
-                <span>НАЗНАЧИТЬ СБОР</span>
+                <span>НАЗНАЧИТЬ ВОЕННЫЙ СБОР</span>
               </button>
             </div>
           )}
 
-          {showNewAssembly && canCreateAssembly && (
-            <TacticalCard className="p-5 border-[#C5A059]/40">
-              <form onSubmit={handleCreateAssembly} className="space-y-3 text-xs">
-                <div className="font-mono font-bold uppercase text-[#C5A059]">
-                  ДИРЕКТИВА О ПРОВЕДЕНИИ ВОЕННОГО СБОРА
-                </div>
+          {showNewAssembly && (
+            <TacticalCard className="p-4 sm:p-5 border-[#C5A059]/40">
+              <form onSubmit={handleCreateAssembly} className="space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <select
-                    value={asmType}
-                    onChange={(e) => setAsmType(e.target.value)}
-                    className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                  >
-                    <option value="Ежемесячный сбор">1. Ежемесячный сбор (1-е число)</option>
-                    <option value="Внеплановый сбор">2. Внеплановый сбор</option>
-                    <option value="Экстренный сбор">3. Экстренный сбор</option>
-                    <option value="Учебный сбор ООЛС">4. Учебный сбор ООЛС</option>
-                  </select>
-                  <input
-                    type="datetime-local"
-                    required
-                    value={asmDate}
-                    onChange={(e) => setAsmDate(e.target.value)}
-                    className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                  />
+                  <div>
+                    <label className="block font-mono text-[10px] text-[#8E929B] mb-1">ВИД СБОРА</label>
+                    <select
+                      value={asmType}
+                      onChange={(e) => setAsmType(e.target.value)}
+                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
+                    >
+                      <option value="Ежемесячный сбор">Ежемесячный сбор (1-го числа)</option>
+                      <option value="Учебный сбор ООЛС">Учебный сбор ООЛС</option>
+                      <option value="Внеплановый сбор">Внеплановый сбор</option>
+                      <option value="Экстренный сбор">Экстренный сбор</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-mono text-[10px] text-[#8E929B] mb-1">ДАТА И ВРЕМЯ (МСК)</label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={asmDate}
+                      onChange={(e) => setAsmDate(e.target.value)}
+                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
+                    />
+                  </div>
                 </div>
                 <input
                   type="text"
                   required
                   value={asmTitle}
                   onChange={(e) => setAsmTitle(e.target.value)}
-                  placeholder="Тема построения / манёвров..."
-                  className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
+                  placeholder="Название мероприятия / операции..."
+                  className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
                 />
-                <textarea
-                  rows={2}
+                <input
+                  type="text"
                   value={asmDesc}
                   onChange={(e) => setAsmDesc(e.target.value)}
-                  placeholder="Форма одежды (КБО/КПО «Парадный»), место сбора, задачи..."
-                  className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] p-3 text-sm text-[#F2F2F2]"
+                  placeholder="Повестка, форма КБО, сервер сбора..."
+                  className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
                 />
                 <button
                   type="submit"
                   disabled={busy}
                   className="w-full rounded-[4px] bg-imperial-gold-grad py-2.5 font-mono text-xs font-bold uppercase text-[#121316]"
                 >
-                  ОПУБЛИКОВАТЬ СБОР
+                  ОПУБЛИКОВАТЬ ДИРЕКТИВУ СБОРА
                 </button>
               </form>
             </TacticalCard>
           )}
 
           {assemblies.length === 0 ? (
-            <TacticalCard className="p-8 text-center space-y-2">
-              <Radio className="h-8 w-8 text-[#C5A059] mx-auto" strokeWidth={1.5} />
-              <div className="font-mono text-xs uppercase text-[#F2F2F2]">
-                АКТИВНЫХ ВОЕННЫХ СБОРОВ НЕ НАЗНАЧЕНО
-              </div>
+            <TacticalCard className="p-6 text-center text-xs text-[#8E929B]">
+              Назначенных военных сборов пока нет. Ежемесячный общий сбор проводится 1-го числа каждого месяца.
             </TacticalCard>
           ) : (
             assemblies.map((asm) => {
-              const myAtt = attendance.find(
+              const myMark = attendance.find(
                 (a) => a.assembly_id === asm.id && a.profile_id === currentUserProfile.id
               );
               const inRanksCount = attendance.filter(
@@ -654,54 +627,44 @@ export function StaffRegistry({
               ).length;
 
               return (
-                <TacticalCard key={asm.id} className="p-5 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
-                    <span className="text-[#C5A059] font-bold uppercase">{asm.assembly_type}</span>
-                    <span className="text-[#8E929B]">
-                      {new Date(asm.scheduled_at).toLocaleString('ru-RU')} • Явка: {inRanksCount} чел.
+                <TacticalCard key={asm.id} className="p-4 sm:p-5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] uppercase text-[#C5A059]">
+                      {asm.assembly_type} • {new Date(asm.scheduled_at).toLocaleString('ru-RU')}
+                    </span>
+                    <span className="font-mono text-[10px] text-[#2ECC71]">
+                      В СТРОЮ: {inRanksCount} ЧЕЛ.
                     </span>
                   </div>
-                  <h3 className="text-base font-bold text-[#F2F2F2]">{asm.title}</h3>
+                  <div className="text-sm font-bold text-[#F2F2F2]">{asm.title}</div>
                   {asm.description && <p className="text-xs text-[#8E929B]">{asm.description}</p>}
 
-                  {asm.assembly_type === 'Ежемесячный сбор' && (
-                    <div className="rounded-[4px] border border-[#C5A059]/20 bg-[#121316] p-3 text-[11px] text-[#8E929B] space-y-1">
-                      <div className="font-mono text-[#DFC07A] uppercase">
-                        ЧЕК-ЛИСТ СТРОЕВОГО СМОТРА (1-Е ЧИСЛО):
-                      </div>
-                      <div>• КПО «Парадный» (берет по роду войск) и стоковый АКА-12</div>
-                      <div>• Светлый оттенок кожи, отсутствие растительности на лице/голове</div>
-                      <div>• Готовность к проверке 8 уставных фраз и 18 строевых команд</div>
-                    </div>
-                  )}
-
-                  <div className="grid grid-cols-2 gap-2.5 pt-1">
+                  <div className="grid grid-cols-2 gap-2 pt-1 font-mono text-[10px]">
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => handleMarkAttendance(asm.id, 'in_ranks')}
-                      className={`flex items-center justify-center gap-1.5 rounded-[4px] border py-2 font-mono text-xs uppercase ${
-                        myAtt?.status === 'in_ranks'
+                      className={`py-2 px-3 rounded-[4px] border flex items-center justify-center gap-1.5 ${
+                        myMark?.status === 'in_ranks'
                           ? 'border-[#2ECC71] bg-[#2ECC71] text-[#121316] font-bold'
-                          : 'border-[#2ECC71]/40 bg-[#2ECC71]/10 text-[#2ECC71]'
+                          : 'border-[#2ECC71]/40 text-[#2ECC71]'
                       }`}
                     >
-                      <CheckCircle2 className="h-4 w-4" />
-                      <span>В СТРОЮ</span>
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>В СТРОЮ (ПРИБУДУ)</span>
                     </button>
-
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => handleMarkAttendance(asm.id, 'inactive')}
-                      className={`flex items-center justify-center gap-1.5 rounded-[4px] border py-2 font-mono text-xs uppercase ${
-                        myAtt?.status === 'inactive'
-                          ? 'border-[#E74C3C] bg-[#E74C3C] text-[#F2F2F2] font-bold'
-                          : 'border-[#E74C3C]/40 bg-[#E74C3C]/10 text-[#E74C3C]'
+                      className={`py-2 px-3 rounded-[4px] border flex items-center justify-center gap-1.5 ${
+                        myMark?.status === 'inactive'
+                          ? 'border-[#E74C3C] bg-[#E74C3C] text-[#121316] font-bold'
+                          : 'border-[#E74C3C]/40 text-[#E74C3C]'
                       }`}
                     >
-                      <XCircle className="h-4 w-4" />
-                      <span>НЕАКТИВ</span>
+                      <XCircle className="h-3.5 w-3.5" />
+                      <span>НЕАКТИВ / НЕ ПРИБУДУ</span>
                     </button>
                   </div>
                 </TacticalCard>
@@ -711,20 +674,23 @@ export function StaffRegistry({
         </div>
       )}
 
-      {/* МОДАЛЬНАЯ КАРТОЧКА ЛИЧНОГО ДЕЛА В ШТАБЕ */}
       {selectedSoldier && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
           onClick={() => setSelectedSoldier(null)}
         >
           <div
-            className="w-full max-w-md rounded-[4px] border border-[#C5A059] bg-[#181A1F] p-5 space-y-4"
+            className="w-full max-w-md rounded-[4px] border border-[#C5A059] bg-[#181A1F] p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-[#C5A059]/20 pb-3">
-              <div className="flex items-center gap-2 font-mono text-xs text-[#C5A059]">
-                <Shield className="h-4 w-4" />
-                <span>ЛИЧНОЕ ДЕЛО // {selectedSoldier.service_number || 'ИГШ'}</span>
+            <div className="flex items-start justify-between border-b border-white/10 pb-3">
+              <div>
+                <div className="font-mono text-[10px] uppercase text-[#C5A059]">
+                  {selectedSoldier.service_number || 'ЛИЧНОЕ ДЕЛО'} • {selectedSoldier.department_code || 'Резерв'}
+                </div>
+                <h3 className="text-lg font-bold uppercase text-[#F2F2F2]">
+                  {selectedSoldier.callsign || 'Без позывного'}
+                </h3>
               </div>
               <button
                 type="button"
@@ -735,33 +701,27 @@ export function StaffRegistry({
               </button>
             </div>
 
-            <div className="space-y-1">
-              <h2 className="text-xl font-bold uppercase text-[#F2F2F2]">
-                {selectedSoldier.callsign || 'Без позывного'}
-              </h2>
-              <p className="text-xs text-[#8E929B]">
-                {selectedSoldier.game_fio || 'ФИО не указано'}
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5 text-xs">
-              <div className="rounded-[4px] bg-[#121316] p-3">
-                <div className="font-mono text-[10px] text-[#8E929B]">ЗВАНИЕ</div>
-                <div className="mt-0.5 font-semibold text-[#DFC07A]">
-                  {getRankTitle(selectedSoldier.rank_id)}
-                </div>
+            <div className="space-y-2 text-xs font-mono">
+              <div className="flex justify-between">
+                <span className="text-[#8E929B]">ИГРОВОЕ ФИО:</span>
+                <span className="text-[#F2F2F2]">{selectedSoldier.game_fio || '—'}</span>
               </div>
-              <div className="rounded-[4px] bg-[#121316] p-3">
-                <div className="font-mono text-[10px] text-[#8E929B]">ОРГАН / КОРПУС</div>
-                <div className="mt-0.5 font-semibold text-[#F2F2F2]">
-                  {selectedSoldier.department_code || '—'}
-                </div>
+              <div className="flex justify-between">
+                <span className="text-[#8E929B]">ВОИНСКОЕ ЗВАНИЕ:</span>
+                <span className="text-[#DFC07A]">{getRankTitle(selectedSoldier.rank_id)}</span>
               </div>
-              <div className="rounded-[4px] bg-[#121316] p-3 col-span-2">
-                <div className="font-mono text-[10px] text-[#8E929B]">ШТАТНАЯ ДОЛЖНОСТЬ</div>
-                <div className="mt-0.5 font-semibold text-[#F2F2F2]">
-                  {selectedSoldier.position || selectedSoldier.position_title || 'Не назначена'}
-                </div>
+              <div className="flex justify-between">
+                <span className="text-[#8E929B]">ДОЛЖНОСТЬ / ЕДИНИЦА:</span>
+                <span className="text-[#F2F2F2]">
+                  {selectedSoldier.position || selectedSoldier.position_title || '—'}
+                  {selectedSoldier.squad_unit ? ` [${selectedSoldier.squad_unit}]` : ''}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#8E929B]">БОЕВЫЕ ВЫЕЗДЫ:</span>
+                <span className="text-[#2ECC71]">
+                  {selectedSoldier.operations_count ?? selectedSoldier.ops_count ?? 0}
+                </span>
               </div>
             </div>
           </div>
