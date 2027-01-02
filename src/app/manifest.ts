@@ -12,15 +12,10 @@ export default function manifest(): MetadataRoute.Manifest {
     orientation: 'portrait',
     icons: [
       {
-        src: '/icon.png',
+        src: '/A5FDC5A8-C9A8-48F3-9E8F-C50883E84C80.jpeg',
         sizes: '512x512',
-        type: 'image/png',
+        type: 'image/jpeg',
         purpose: 'any',
-      },
-      {
-        src: '/apple-icon.png',
-        sizes: '512x512',
-        type: 'image/png',
       },
     ],
   };
