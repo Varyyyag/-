@@ -56,7 +56,10 @@ export function CommandCenter({
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const activeRoster = useMemo(
-    () => profiles.filter((p) => p.onboarding_status !== 'blacklisted'),
+    () =>
+      profiles.filter(
+        (p) => p.onboarding_status !== 'blacklisted' && p.onboarding_status !== 'dismissed'
+      ),
     [profiles]
   );
 
@@ -287,7 +290,7 @@ export function CommandCenter({
             if ('service_number' in soldier) patch.service_number = autoBadge;
             if ('personal_number' in soldier) patch.personal_number = autoBadge;
             if ('badge_number' in soldier) patch.badge_number = autoBadge;
-            if ('squad_unit' in soldier) patch.squad_unit = null;
+            patch.squad_unit = null;
             autoNote = ` Переведён в ${mappedCode} с новым жетоном ${autoBadge}.`;
           }
         }
@@ -336,34 +339,40 @@ export function CommandCenter({
     setBusy(true);
     setFeedback(null);
 
-    const isCmdPost =
-      editDept === 'ИГШ' ||
-      editPosition.includes('Командир') ||
-      editPosition.includes('Начальник');
-    if (isCmdPost && editAttached === 'ИСИ') {
-      setFeedback({
-        type: 'err',
-        text: 'Конфликт интересов (п. 4.1 ИСИ-Т №001): инструктор ИСИ не может занимать командную должность или входить в ИГШ.',
-      });
-      setBusy(false);
-      return;
+    const isBan = editStatus === 'blacklisted';
+    const isDismissed = editStatus === 'dismissed';
+    const isRemoved = isBan || isDismissed;
+
+    if (!isRemoved) {
+      const isCmdPost =
+        editDept === 'ИГШ' ||
+        editPosition.includes('Командир') ||
+        editPosition.includes('Начальник');
+      if (isCmdPost && editAttached === 'ИСИ') {
+        setFeedback({
+          type: 'err',
+          text: 'Конфликт интересов (п. 4.1 ИСИ-Т №001): инструктор ИСИ не может занимать командную должность или входить в ИГШ.',
+        });
+        setBusy(false);
+        return;
+      }
+
+      const oldRank = Number(selectedSoldier.rank_id ?? 1);
+      const hasActivePenalties =
+        Number(selectedSoldier.warns_count ?? 0) > 0 ||
+        Number(selectedSoldier.rebukes_count ?? 0) > 0;
+      if (editRankId > oldRank && hasActivePenalties && !POSITIONAL_AUTO_TIER[editPosition]) {
+        setFeedback({
+          type: 'err',
+          text: 'Повышение звания заблокировано: у военнослужащего имеются активные взыскания ИСБ.',
+        });
+        setBusy(false);
+        return;
+      }
     }
 
     const oldRank = Number(selectedSoldier.rank_id ?? 1);
-    const hasActivePenalties =
-      Number(selectedSoldier.warns_count ?? 0) > 0 ||
-      Number(selectedSoldier.rebukes_count ?? 0) > 0;
-    if (editRankId > oldRank && hasActivePenalties && !POSITIONAL_AUTO_TIER[editPosition]) {
-      setFeedback({
-        type: 'err',
-        text: 'Повышение звания заблокировано: у военнослужащего имеются активные взыскания ИСБ.',
-      });
-      setBusy(false);
-      return;
-    }
-
-    const isBan = editStatus === 'blacklisted';
-    const finalServiceNum = isBan
+    const finalServiceNum = isRemoved
       ? null
       : editServiceNum.trim() || computeNextBadgeNumber(editDept, profiles, selectedSoldierId);
 
@@ -371,20 +380,24 @@ export function CommandCenter({
     const payload: Record<string, any> = {
       callsign: editCallsign.trim() || null,
       game_fio: editFio.trim() || null,
-      rank_id: isBan ? 0 : Number(editRankId),
-      department_code: isBan ? 'Архив' : editDept,
-      attached_service: isBan ? null : editAttached || null,
+      rank_id: isRemoved ? 0 : Number(editRankId),
+      department_code: isRemoved ? null : editDept,
+      attached_service: isRemoved ? null : editAttached || null,
       onboarding_status: editStatus,
-      is_vrio: isBan ? false : editIsVrio,
+      is_vrio: isRemoved ? false : editIsVrio,
+      squad_unit: isRemoved ? null : editSquadUnit.trim() || null,
     };
 
-    if (editRankId !== oldRank) payload.rank_assigned_at = new Date().toISOString();
+    if (!isRemoved && editRankId !== oldRank) {
+      payload.rank_assigned_at = new Date().toISOString();
+    }
     if ('service_number' in selectedSoldier) payload.service_number = finalServiceNum;
     if ('personal_number' in selectedSoldier) payload.personal_number = finalServiceNum;
     if ('badge_number' in selectedSoldier) payload.badge_number = finalServiceNum;
-    if ('position' in selectedSoldier) payload.position = isBan ? null : editPosition.trim() || null;
-    if ('position_title' in selectedSoldier) payload.position_title = isBan ? null : editPosition.trim() || null;
-    if ('squad_unit' in selectedSoldier) payload.squad_unit = isBan ? null : editSquadUnit.trim() || null;
+    if ('position' in selectedSoldier) payload.position = isRemoved ? null : editPosition.trim() || null;
+    if ('position_title' in selectedSoldier) {
+      payload.position_title = isRemoved ? null : editPosition.trim() || null;
+    }
     if ('operations_count' in selectedSoldier) payload.operations_count = Number(editOpsCount);
     if ('ops_count' in selectedSoldier) payload.ops_count = Number(editOpsCount);
 
@@ -407,7 +420,9 @@ export function CommandCenter({
       setFeedback({
         type: 'ok',
         text: isBan
-          ? 'Пользователь исключён в ЧС Блока и перенесён в Реестр ЧС.'
+          ? 'Пользователь занесён в Чёрный список (ЧС Блока) и исключён из штата.'
+          : isDismissed
+          ? 'Военнослужащий уволен из штата 8-го ОТО.'
           : `Кадровый приказ ИГШ утверждён (личный номер: ${finalServiceNum || '—'}).`,
       });
       await refreshAll();
@@ -726,7 +741,7 @@ export function CommandCenter({
                       onChange={(e) => handleDeptChange(e.target.value)}
                       className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3.5 py-2 text-sm text-[#F2F2F2]"
                     >
-                      {['ИГШ', 'ИСК', 'ИВК', 'ИСпК', 'ИСБ', 'ИСИ', 'ИСО', 'Архив'].map((d) => (
+                      {['ИГШ', 'ИСК', 'ИВК', 'ИСпК', 'ИСБ', 'ИСИ', 'ИСО'].map((d) => (
                         <option key={d} value={d}>
                           {d}
                         </option>
@@ -815,7 +830,7 @@ export function CommandCenter({
 
                   <div>
                     <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1.5">
-                      СТАТУС
+                      СТАТУС / КАДРОВОЕ РЕШЕНИЕ
                     </label>
                     <select
                       value={editStatus}
@@ -826,7 +841,8 @@ export function CommandCenter({
                       <option value="approved_rookie">Одобрен (Ступень 2)</option>
                       <option value="in_training_kmb">На КМБ (Курсант ИСИ)</option>
                       <option value="pending_screening">На фильтрации</option>
-                      <option value="blacklisted">Архив / ЧС</option>
+                      <option value="dismissed">Уволен</option>
+                      <option value="blacklisted">ЧС Блока</option>
                     </select>
                   </div>
                 </div>
