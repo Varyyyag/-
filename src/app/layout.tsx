@@ -16,14 +16,20 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'АСС «СКИПЕТР» // 8-й ОТО «Имперский блок»',
+  title: 'Имперский блок // АСС «СКИПЕТР»',
   description:
     'Единый цифровой штаб, реестр личного состава и кадрово-уставная платформа 8-го Оперативно-тактического объединения «Имперский блок»',
+  applicationName: 'Имперский блок',
   manifest: '/manifest.json',
+  icons: {
+    icon: '/A5FDC5A8-C9A8-48F3-9E8F-C50883E84C80.jpeg',
+    shortcut: '/A5FDC5A8-C9A8-48F3-9E8F-C50883E84C80.jpeg',
+    apple: '/A5FDC5A8-C9A8-48F3-9E8F-C50883E84C80.jpeg',
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'АСС СКИПЕТР',
+    title: 'Имперский блок',
   },
 };
 
