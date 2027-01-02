@@ -22,26 +22,32 @@ import {
 } from '@/lib/commandCatalogs';
 
 interface CommandCenterProps {
-  currentUserProfile: Record<string, any>;
+  currentUserProfile?: Record<string, any>;
+  currentProfile?: Record<string, any>;
   initialProfiles: Record<string, any>[];
   initialApplications: Record<string, any>[];
-  initialReports: Record<string, any>[];
-  initialDisciplinary: Record<string, any>[];
-  initialComplaints: Record<string, any>[];
-  initialAlertStatus: Record<string, any> | null;
+  initialReports?: Record<string, any>[];
+  initialDisciplinary?: Record<string, any>[];
+  initialComplaints?: Record<string, any>[];
+  initialAlertStatus?: Record<string, any> | null;
+  initialAlert?: Record<string, any> | null;
+  ranks?: Record<string, any>[];
 }
 
 const DEPARTMENTS = ['ИГШ', 'ИСпК', 'ИСК', 'ИВК', 'ИСБ', 'ИСИ', 'ИСО'];
 
 export function CommandCenter({
   currentUserProfile,
+  currentProfile,
   initialProfiles,
   initialApplications,
-  initialReports,
-  initialDisciplinary,
-  initialComplaints,
-  initialAlertStatus,
+  initialReports = [],
+  initialDisciplinary = [],
+  initialComplaints = [],
+  initialAlertStatus = null,
+  initialAlert = null,
 }: CommandCenterProps) {
+  const baseUser = currentUserProfile || currentProfile || {};
   const [terminal, setTerminal] = useState<'asu' | 'asb' | 'asi' | 'alert'>('asu');
   const [asuSubTab, setAsuSubTab] = useState<'apps' | 'personnel' | 'import' | 'awards' | 'summary'>('personnel');
 
@@ -50,15 +56,17 @@ export function CommandCenter({
   const [reports, setReports] = useState<Record<string, any>[]>(initialReports);
   const [disciplinaryList, setDisciplinaryList] = useState<Record<string, any>[]>(initialDisciplinary);
   const [complaintsList, setComplaintsList] = useState<Record<string, any>[]>(initialComplaints);
-  const [activeAlertObj, setActiveAlertObj] = useState<Record<string, any> | null>(initialAlertStatus);
+  const [activeAlertObj, setActiveAlertObj] = useState<Record<string, any> | null>(
+    initialAlertStatus || initialAlert
+  );
 
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const activeActor = useMemo(() => {
-    const found = profiles.find((p) => p.id === currentUserProfile.id);
-    return found ? { ...currentUserProfile, ...found } : currentUserProfile;
-  }, [profiles, currentUserProfile]);
+    const found = profiles.find((p) => p.id === baseUser.id);
+    return found ? { ...baseUser, ...found } : baseUser;
+  }, [profiles, baseUser]);
 
   const isHighCommand =
     Boolean(activeActor.is_cms_admin) ||
