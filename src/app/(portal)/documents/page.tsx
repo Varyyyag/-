@@ -157,7 +157,7 @@ export default function DocumentsPage() {
               : 'text-[#8E929B] hover:text-[#F2F2F2]'
           }`}
         >
-          УСТАВЫ И КБО
+          УСТАВЫ И РЕЕСТРЫ
         </button>
         <button
           type="button"
@@ -168,7 +168,7 @@ export default function DocumentsPage() {
               : 'text-[#8E929B] hover:text-[#F2F2F2]'
           }`}
         >
-          РАПОРТЫ И ИСБ
+          РАПОРТЫ И ЗАЯВЛЕНИЯ
         </button>
       </div>
 
