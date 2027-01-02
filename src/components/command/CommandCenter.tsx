@@ -1,10 +1,17 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { ShieldAlert, Award, Save, Upload } from 'lucide-react';
+import {
+  ShieldAlert,
+  Award,
+  Radio,
+  Save,
+  Upload,
+} from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { TacticalCard } from '@/components/ui/TacticalCard';
 import { CommandSecurityTraining } from '@/components/command/CommandSecurityTraining';
+import { TicketChatBox } from '@/components/ui/TicketChatBox';
 
 interface CommandCenterProps {
   currentProfile?: Record<string, any>;
@@ -170,7 +177,9 @@ export function CommandCenter({
     [profiles]
   );
 
-  const [selectedSoldierId, setSelectedSoldierId] = useState<string>(activeRoster[0]?.id || '');
+  const [selectedSoldierId, setSelectedSoldierId] = useState<string>(
+    activeRoster[0]?.id || initialProfiles[0]?.id || ''
+  );
   const selectedSoldier = useMemo(
     () => profiles.find((p) => p.id === selectedSoldierId) || null,
     [profiles, selectedSoldierId]
@@ -238,7 +247,10 @@ export function CommandCenter({
     const supabase = createClient();
     const [profRes, appRes, discRes, compRes, repRes] = await Promise.all([
       supabase.from('profiles').select('*').order('rank_id', { ascending: false }),
-      supabase.from('rookie_applications').select('*').order('created_at', { ascending: false }),
+      supabase
+        .from('rookie_applications')
+        .select('*')
+        .order('created_at', { ascending: false }),
       supabase
         .from('disciplinary_records')
         .select('*, profiles(callsign, department_code)')
@@ -247,10 +259,11 @@ export function CommandCenter({
       supabase.from('isb_complaints').select('*').order('created_at', { ascending: false }).limit(25),
       supabase
         .from('reports')
-        .select('*, profiles(callsign, department_code)')
+        .select('*')
         .order('created_at', { ascending: false })
         .limit(25),
     ]);
+
     const pList = profRes.data || profiles;
     if (profRes.data) setProfiles(profRes.data);
     if (appRes.data) {
@@ -263,7 +276,14 @@ export function CommandCenter({
     }
     if (discRes.data) setDisciplinaryList(discRes.data);
     if (compRes.data) setComplaintsList(compRes.data);
-    if (repRes.data) setReportsList(repRes.data);
+    if (repRes.data) {
+      setReportsList(
+        repRes.data.map((r: any) => ({
+          ...r,
+          profiles: pList.find((p: any) => p.id === (r.author_id || r.profile_id)) || null,
+        }))
+      );
+    }
   };
 
   const handleApplicationDecision = async (app: Record<string, any>, decision: 'approved' | 'rejected') => {
@@ -316,6 +336,9 @@ export function CommandCenter({
       .from('reports')
       .update({ status: decision, reviewed_by: activeActor.id })
       .eq('id', rep.id);
+    setReportsList((prev) =>
+      prev.map((item) => (item.id === rep.id ? { ...item, status: decision } : item))
+    );
     setFeedback({
       type: 'ok',
       text: decision === 'approved' ? 'Рапорт утверждён.' : 'Рапорт отклонён.',
@@ -356,21 +379,21 @@ export function CommandCenter({
       return;
     }
 
-    const supabase = createClient();
     const isBan = editStatus === 'blacklisted';
+    const supabase = createClient();
     const payload: Record<string, any> = {
       callsign: editCallsign.trim() || null,
       game_fio: editFio.trim() || null,
       rank_id: isBan ? 0 : Number(editRankId),
-      department_code: isBan ? null : editDept,
+      department_code: isBan ? 'Архив' : editDept,
       attached_service: isBan ? null : editAttached || null,
       onboarding_status: editStatus,
       is_vrio: isBan ? false : editIsVrio,
     };
 
     if (editRankId !== oldRank) payload.rank_assigned_at = new Date().toISOString();
-    if ('service_number' in selectedSoldier) payload.service_number = isBan ? null : editServiceNum.trim() || null;
-    if ('personal_number' in selectedSoldier) payload.personal_number = isBan ? null : editServiceNum.trim() || null;
+    if ('service_number' in selectedSoldier) payload.service_number = editServiceNum.trim() || null;
+    if ('personal_number' in selectedSoldier) payload.personal_number = editServiceNum.trim() || null;
     if ('position' in selectedSoldier) payload.position = isBan ? null : editPosition.trim() || null;
     if ('position_title' in selectedSoldier) payload.position_title = isBan ? null : editPosition.trim() || null;
     if ('squad_unit' in selectedSoldier) payload.squad_unit = isBan ? null : editSquadUnit.trim() || null;
@@ -395,7 +418,7 @@ export function CommandCenter({
       setFeedback({
         type: 'ok',
         text: isBan
-          ? 'Военнослужащий исключён и занесён в Реестр ЧС Блока.'
+          ? 'Пользователь исключён в ЧС Блока и перенесён в Реестр ЧС.'
           : 'Кадровый приказ ИГШ успешно утверждён.',
       });
       await refreshAll();
@@ -462,7 +485,12 @@ export function CommandCenter({
 
   const pendingApps = applications.filter((a) => a.status === 'pending');
   const pendingReports = reportsList.filter((r) => r.status === 'pending');
-  const currentDeptRoles = DEPT_ROLES_CATALOG[editDept] || ['Стрелок'];
+  const openComplaintsCount = complaintsList.filter(
+    (c) => c.status === 'pending' || c.status === 'open'
+  ).length;
+  const asuQueueTotal = pendingApps.length + pendingReports.length;
+
+  const availableRoles = DEPT_ROLES_CATALOG[editDept] || DEPT_ROLES_CATALOG['ИСК'];
 
   return (
     <div className="space-y-5">
@@ -481,47 +509,48 @@ export function CommandCenter({
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-4 gap-1.5 font-mono text-[11px]">
+        <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[11px]">
           <button
             type="button"
-            onClick={() => {
-              setTerminal('asu');
-              setFeedback(null);
-            }}
-            className={`py-2.5 px-2 rounded-[4px] border uppercase ${
+            onClick={() => setTerminal('asu')}
+            className={`relative py-2.5 px-2 rounded-[4px] border uppercase transition-colors flex items-center justify-center gap-1.5 ${
               terminal === 'asu'
                 ? 'border-[#C5A059] bg-[#1E2128] text-[#DFC07A] font-bold'
                 : 'border-[#C5A059]/15 bg-[#121316] text-[#8E929B]'
             }`}
           >
-            [АСУ] КАДРЫ
+            <span>[АСУ] КАДРЫ</span>
+            {asuQueueTotal > 0 && (
+              <span className="inline-flex min-w-[16px] h-[16px] items-center justify-center rounded-full bg-[#E74C3C] px-1 text-[9px] font-bold text-[#F2F2F2] animate-pulse">
+                {asuQueueTotal}
+              </span>
+            )}
           </button>
 
           {canAccessAsb && (
             <button
               type="button"
-              onClick={() => {
-                setTerminal('asb');
-                setFeedback(null);
-              }}
-              className={`py-2.5 px-2 rounded-[4px] border uppercase ${
+              onClick={() => setTerminal('asb')}
+              className={`relative py-2.5 px-2 rounded-[4px] border uppercase transition-colors flex items-center justify-center gap-1.5 ${
                 terminal === 'asb'
                   ? 'border-[#C5A059] bg-[#1E2128] text-[#DFC07A] font-bold'
                   : 'border-[#C5A059]/15 bg-[#121316] text-[#8E929B]'
               }`}
             >
-              [АСБ] ИСБ
+              <span>[АСБ] ИСБ</span>
+              {openComplaintsCount > 0 && (
+                <span className="inline-flex min-w-[16px] h-[16px] items-center justify-center rounded-full bg-[#E74C3C] px-1 text-[9px] font-bold text-[#F2F2F2] animate-pulse">
+                  {openComplaintsCount}
+                </span>
+              )}
             </button>
           )}
 
           {canAccessAsi && (
             <button
               type="button"
-              onClick={() => {
-                setTerminal('asi');
-                setFeedback(null);
-              }}
-              className={`py-2.5 px-2 rounded-[4px] border uppercase ${
+              onClick={() => setTerminal('asi')}
+              className={`py-2.5 px-2 rounded-[4px] border uppercase transition-colors ${
                 terminal === 'asi'
                   ? 'border-[#C5A059] bg-[#1E2128] text-[#DFC07A] font-bold'
                   : 'border-[#C5A059]/15 bg-[#121316] text-[#8E929B]'
@@ -534,13 +563,10 @@ export function CommandCenter({
           {isHighCommand && (
             <button
               type="button"
-              onClick={() => {
-                setTerminal('alert');
-                setFeedback(null);
-              }}
-              className={`py-2.5 px-2 rounded-[4px] border uppercase ${
+              onClick={() => setTerminal('alert')}
+              className={`py-2.5 px-2 rounded-[4px] border uppercase transition-colors ${
                 terminal === 'alert'
-                  ? 'border-[#E74C3C] bg-[#E74C3C]/20 text-[#E74C3C] font-bold'
+                  ? 'border-[#E74C3C] bg-[#E74C3C]/15 text-[#E74C3C] font-bold'
                   : 'border-[#C5A059]/15 bg-[#121316] text-[#8E929B]'
               }`}
             >
@@ -567,21 +593,28 @@ export function CommandCenter({
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 font-mono text-[10px]">
             {[
               { id: 'personnel', label: 'КАДРОВЫЙ ПРИКАЗ' },
-              { id: 'apps', label: `ОЧЕРЕДЬ (${pendingApps.length + pendingReports.length})` },
+              {
+                id: 'apps',
+                label: `ОЧЕРЕДЬ (${asuQueueTotal})`,
+                hasDot: asuQueueTotal > 0,
+              },
               { id: 'import', label: 'ИМПОРТ ПО DISCORD ID' },
-              { id: 'awards', label: 'НАГРАДЫ' },
-            ].map((t) => (
+              { id: 'awards', label: 'НАГРАЖДЕНИЕ' },
+            ].map((st) => (
               <button
-                key={t.id}
+                key={st.id}
                 type="button"
-                onClick={() => setAsuSubTab(t.id as any)}
-                className={`shrink-0 rounded-[4px] border px-3 py-2 uppercase ${
-                  asuSubTab === t.id
-                    ? 'border-[#C5A059] bg-[#C5A059]/15 text-[#DFC07A] font-bold'
-                    : 'border-white/10 bg-[#181A1F] text-[#8E929B]'
+                onClick={() => setAsuSubTab(st.id as any)}
+                className={`shrink-0 rounded-[4px] border px-3 py-2 uppercase flex items-center gap-1.5 ${
+                  asuSubTab === st.id
+                    ? 'border-[#C5A059] bg-[#1E2128] text-[#DFC07A] font-bold'
+                    : 'border-[#C5A059]/15 bg-[#121316] text-[#8E929B]'
                 }`}
               >
-                {t.label}
+                <span>{st.label}</span>
+                {st.hasDot && (
+                  <span className="h-2 w-2 rounded-full bg-[#E74C3C] animate-pulse" />
+                )}
               </button>
             ))}
           </div>
@@ -596,166 +629,160 @@ export function CommandCenter({
                   <select
                     value={selectedSoldierId}
                     onChange={(e) => handleSelectSoldier(e.target.value)}
-                    className="w-full rounded-[4px] border border-[#C5A059]/30 bg-[#121316] px-3 py-2.5 text-sm text-[#F2F2F2]"
+                    className="w-full rounded-[4px] border border-[#C5A059]/30 bg-[#121316] px-3.5 py-2.5 text-sm text-[#F2F2F2]"
                   >
                     {activeRoster.map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.callsign || p.discord_username || 'Без позывного'} ({p.department_code || '—'} • ранг {p.rank_id ?? 0})
+                        {p.callsign || p.discord_username || 'Без позывного'} (
+                        {p.department_code || 'Резерв'} • ранг {p.rank_id ?? 0})
                       </option>
                     ))}
                   </select>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
+                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1.5">
                       ПОЗЫВНОЙ
                     </label>
                     <input
                       type="text"
                       value={editCallsign}
                       onChange={(e) => setEditCallsign(e.target.value)}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
+                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3.5 py-2 text-sm text-[#F2F2F2]"
                     />
                   </div>
+
                   <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
+                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1.5">
                       ЛИЧНЫЙ НОМЕР / ЖЕТОН
                     </label>
                     <input
                       type="text"
                       value={editServiceNum}
                       onChange={(e) => setEditServiceNum(e.target.value)}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
+                      placeholder="ИСК-001"
+                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3.5 py-2 text-sm font-mono text-[#F2F2F2]"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
+                  <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1.5">
                     ИГРОВОЕ ФИО
                   </label>
                   <input
                     type="text"
                     value={editFio}
                     onChange={(e) => setEditFio(e.target.value)}
-                    className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
+                    className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3.5 py-2 text-sm text-[#F2F2F2]"
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
+                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1.5">
                       ВОИНСКОЕ ЗВАНИЕ
                     </label>
                     <select
                       value={editRankId}
                       onChange={(e) => setEditRankId(Number(e.target.value))}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#DFC07A]"
+                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3.5 py-2 text-sm text-[#DFC07A]"
                     >
-                      {ranks.filter((r) => Number(r.rank_order ?? r.id) > 0).length > 0 ? (
-                        ranks
-                          .filter((r) => Number(r.rank_order ?? r.id) > 0)
-                          .map((r) => {
-                            const orderVal = Number(r.rank_order ?? r.id);
-                            return (
-                              <option key={r.id} value={orderVal}>
-                                {r.name || r.title} ({orderVal})
-                              </option>
-                            );
-                          })
-                      ) : (
-                        <option value={editRankId}>Ранг: {editRankId}</option>
-                      )}
+                      {ranks.length > 0
+                        ? ranks.map((r) => (
+                            <option key={r.id ?? r.rank_order} value={r.rank_order}>
+                              {r.name || r.title} ({r.rank_order})
+                            </option>
+                          ))
+                        : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
+                            <option key={num} value={num}>
+                              Ступень звания {num}
+                            </option>
+                          ))}
                     </select>
                   </div>
 
                   <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      ОРГАН / КОРПУС
+                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1.5">
+                      СОЕДИНЕНИЕ
                     </label>
                     <select
                       value={editDept}
-                      onChange={(e) => {
-                        const nextDept = e.target.value;
-                        setEditDept(nextDept);
-                        const rolesForDept = DEPT_ROLES_CATALOG[nextDept];
-                        if (rolesForDept?.length) {
-                          setEditPosition(rolesForDept[0]);
-                          if (POSITIONAL_AUTO_TIER[rolesForDept[0]]) {
-                            setEditRankId(POSITIONAL_AUTO_TIER[rolesForDept[0]]);
-                          }
-                        }
-                      }}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
+                      onChange={(e) => setEditDept(e.target.value)}
+                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3.5 py-2 text-sm text-[#F2F2F2]"
                     >
-                      {['ИГШ', 'ИСпК', 'ИСК', 'ИВК', 'ИСБ', 'ИСИ', 'ИСО'].map((d) => (
-                        <option key={d} value={d}>{d}</option>
+                      {['ИГШ', 'ИСК', 'ИВК', 'ИСпК', 'ИСБ', 'ИСИ', 'ИСО', 'Архив'].map((d) => (
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
                       ))}
                     </select>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      ШТАТНАЯ ДОЛЖНОСТЬ (АСУ)
+                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1.5">
+                      ШТАТНАЯ ДОЛЖНОСТЬ ({editDept})
                     </label>
-                    <select
+                    <input
+                      list="dept-roles-list"
                       value={editPosition}
                       onChange={(e) => {
-                        const nextRole = e.target.value;
-                        setEditPosition(nextRole);
-                        if (POSITIONAL_AUTO_TIER[nextRole]) {
-                          setEditRankId(POSITIONAL_AUTO_TIER[nextRole]);
+                        const val = e.target.value;
+                        setEditPosition(val);
+                        if (POSITIONAL_AUTO_TIER[val] && editRankId < POSITIONAL_AUTO_TIER[val]) {
+                          setEditRankId(POSITIONAL_AUTO_TIER[val]);
                         }
                       }}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#DFC07A]"
-                    >
-                      {!currentDeptRoles.includes(editPosition) && editPosition && (
-                        <option value={editPosition}>{editPosition}</option>
-                      )}
-                      {currentDeptRoles.map((roleName) => (
-                        <option key={roleName} value={roleName}>{roleName}</option>
+                      placeholder="Выберите или введите должность"
+                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3.5 py-2 text-sm text-[#F2F2F2]"
+                    />
+                    <datalist id="dept-roles-list">
+                      {availableRoles.map((role) => (
+                        <option key={role} value={role} />
                       ))}
-                    </select>
+                    </datalist>
                   </div>
 
                   <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
+                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1.5">
                       ТАКТИЧЕСКАЯ ЕДИНИЦА (35 СЛОТОВ)
                     </label>
-                    <select
+                    <input
+                      list="tactical-slots-list"
                       value={editSquadUnit}
                       onChange={(e) => setEditSquadUnit(e.target.value)}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                    >
-                      <option value="">[Не закреплена]</option>
+                      placeholder="Напр.: П-1, Т-1, И-1, ОСО-1..."
+                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3.5 py-2 text-sm font-mono text-[#F2F2F2]"
+                    />
+                    <datalist id="tactical-slots-list">
                       {TACTICAL_SLOT_CODES.map((code) => (
-                        <option key={code} value={code}>{code}</option>
+                        <option key={code} value={code} />
                       ))}
-                    </select>
+                    </datalist>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
+                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1.5">
                       ПРИКОМАНДИРОВАНИЕ
                     </label>
                     <select
                       value={editAttached}
                       onChange={(e) => setEditAttached(e.target.value)}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
+                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
                     >
-                      <option value="">Нет</option>
-                      <option value="ИСИ">ИСИ</option>
-                      <option value="ИСО">ИСО</option>
+                      <option value="">[Не прикомандирован]</option>
+                      <option value="ИСИ">ИСИ (Инструктор)</option>
+                      <option value="ИСО">ИСО (Сотрудник)</option>
                     </select>
                   </div>
 
                   <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
+                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1.5">
                       БОЕВЫЕ ВЫЕЗДЫ
                     </label>
                     <input
@@ -763,29 +790,29 @@ export function CommandCenter({
                       min={0}
                       value={editOpsCount}
                       onChange={(e) => setEditOpsCount(Number(e.target.value))}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
+                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs font-mono text-[#F2F2F2]"
                     />
                   </div>
 
                   <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      СТАТУС СЛУЖБЫ
+                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1.5">
+                      СТАТУС
                     </label>
                     <select
                       value={editStatus}
                       onChange={(e) => setEditStatus(e.target.value)}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
+                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
                     >
-                      <option value="active_duty">В строю (active_duty)</option>
-                      <option value="in_training_kmb">Курсант КМБ</option>
+                      <option value="active_duty">В строю</option>
                       <option value="approved_rookie">Одобрен (Ступень 2)</option>
+                      <option value="in_training_kmb">На КМБ (Курсант ИСИ)</option>
                       <option value="pending_screening">На фильтрации</option>
                       <option value="blacklisted">Архив / ЧС</option>
                     </select>
                   </div>
                 </div>
 
-                <label className="flex items-center gap-2 text-xs text-[#8E929B]">
+                <label className="flex items-center gap-2 text-xs text-[#8E929B] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={editIsVrio}
@@ -798,7 +825,7 @@ export function CommandCenter({
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full flex items-center justify-center gap-2 rounded-[4px] bg-imperial-gold-grad px-5 py-3 font-mono text-xs font-bold uppercase text-[#121316]"
+                  className="w-full flex items-center justify-center gap-2 rounded-[4px] bg-imperial-gold-grad px-5 py-3 font-mono text-xs font-bold uppercase tracking-wider text-[#121316]"
                 >
                   <Save className="h-4 w-4" />
                   <span>УТВЕРДИТЬ КАДРОВЫЙ ПРИКАЗ</span>
@@ -808,32 +835,36 @@ export function CommandCenter({
           )}
 
           {asuSubTab === 'apps' && (
-            <div className="space-y-3">
+            <div className="space-y-4">
               {pendingApps.length === 0 && pendingReports.length === 0 ? (
-                <TacticalCard className="p-6 text-center font-mono text-xs text-[#8E929B]">
-                  НОВЫХ ЗАЯВОК И РАПОРТОВ НЕТ
+                <TacticalCard className="p-8 text-center text-xs text-[#8E929B]">
+                  Входящих анкет и рапортов на рассмотрении нет.
                 </TacticalCard>
               ) : (
                 <>
                   {pendingApps.map((app) => (
                     <TacticalCard key={app.id} className="p-5 space-y-3">
-                      <div className="font-mono text-[11px] text-[#C5A059]">
-                        АНКЕТА СТУПЕНИ {app.step} • {app.profiles?.discord_username || 'Кандидат'}
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-xs font-bold text-[#C5A059]">
+                          АНКЕТА НОВОБРАНЦА • СТУПЕНЬ {app.step || 1}
+                        </span>
+                        <span className="font-mono text-[10px] text-[#8E929B]">
+                          {new Date(app.created_at).toLocaleDateString('ru-RU')}
+                        </span>
                       </div>
-                      <div className="text-xs text-[#F2F2F2] space-y-1">
-                        {app.answers &&
-                          Object.entries(app.answers).map(([k, v]) => (
-                            <div key={k}>
-                              <span className="text-[#8E929B]">{k}:</span> {String(v)}
-                            </div>
-                          ))}
+                      <div className="rounded-[4px] bg-[#121316] p-3.5 text-xs space-y-1 text-[#8E929B]">
+                        {Object.entries(app.answers || {}).map(([k, v]) => (
+                          <div key={k}>
+                            <span className="text-[#F2F2F2] font-semibold">{k}:</span> {String(v)}
+                          </div>
+                        ))}
                       </div>
                       <div className="grid grid-cols-2 gap-2.5">
                         <button
                           type="button"
                           disabled={busy}
                           onClick={() => handleApplicationDecision(app, 'approved')}
-                          className="rounded-[4px] bg-[#2ECC71] py-2 font-mono text-xs font-bold uppercase text-[#121316]"
+                          className="rounded-[4px] bg-[#2ECC71] py-2.5 font-mono text-xs font-bold uppercase text-[#121316]"
                         >
                           ОДОБРИТЬ
                         </button>
@@ -841,7 +872,7 @@ export function CommandCenter({
                           type="button"
                           disabled={busy}
                           onClick={() => handleApplicationDecision(app, 'rejected')}
-                          className="rounded-[4px] border border-[#E74C3C]/50 py-2 font-mono text-xs font-bold uppercase text-[#E74C3C]"
+                          className="rounded-[4px] border border-[#E74C3C] bg-[#E74C3C]/10 py-2.5 font-mono text-xs font-bold uppercase text-[#E74C3C]"
                         >
                           ОТКЛОНИТЬ
                         </button>
@@ -851,18 +882,38 @@ export function CommandCenter({
 
                   {pendingReports.map((rep) => (
                     <TacticalCard key={rep.id} className="p-5 space-y-3">
-                      <div className="font-mono text-[11px] text-[#DFC07A]">
-                        РАПОРТ: {rep.report_type} • ОТ: {rep.profiles?.callsign || 'Боец'}
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-xs font-bold text-[#DFC07A]">
+                          {rep.report_type || 'ЭЛЕКТРОННЫЙ РАПОРТ'} ({rep.profiles?.callsign || 'Боец'})
+                        </span>
+                        <span className="font-mono text-[10px] text-[#8E929B]">
+                          {new Date(rep.created_at).toLocaleDateString('ru-RU')}
+                        </span>
                       </div>
-                      <pre className="whitespace-pre-wrap text-xs text-[#8E929B] font-sans">
-                        {JSON.stringify(rep.payload, null, 2)}
-                      </pre>
+                      <div className="rounded-[4px] bg-[#121316] p-3.5 text-xs space-y-1 text-[#8E929B]">
+                        {Object.entries(rep.payload || {}).map(([k, v]) => (
+                          <div key={k}>
+                            <span className="text-[#F2F2F2] font-semibold">{k}:</span> {String(v)}
+                          </div>
+                        ))}
+                      </div>
+
+                      <TicketChatBox
+                        table="reports"
+                        recordId={rep.id}
+                        initialMessages={rep.messages}
+                        isClosed={rep.status !== 'pending'}
+                        profile={activeActor}
+                        roleLabel="ШТАБ ИГШ"
+                        title="ТИКЕТ-ЧАТ ПО РАПОРТУ"
+                      />
+
                       <div className="grid grid-cols-2 gap-2.5">
                         <button
                           type="button"
                           disabled={busy}
                           onClick={() => handleReportDecision(rep, 'approved')}
-                          className="rounded-[4px] bg-[#2ECC71] py-2 font-mono text-xs font-bold uppercase text-[#121316]"
+                          className="rounded-[4px] bg-[#2ECC71] py-2.5 font-mono text-xs font-bold uppercase text-[#121316]"
                         >
                           УТВЕРДИТЬ
                         </button>
@@ -870,7 +921,7 @@ export function CommandCenter({
                           type="button"
                           disabled={busy}
                           onClick={() => handleReportDecision(rep, 'rejected')}
-                          className="rounded-[4px] border border-[#E74C3C]/50 py-2 font-mono text-xs font-bold uppercase text-[#E74C3C]"
+                          className="rounded-[4px] border border-[#E74C3C] bg-[#E74C3C]/10 py-2.5 font-mono text-xs font-bold uppercase text-[#E74C3C]"
                         >
                           ОТКЛОНИТЬ
                         </button>
@@ -884,88 +935,122 @@ export function CommandCenter({
 
           {asuSubTab === 'import' && (
             <TacticalCard className="p-5 sm:p-6">
-              <form onSubmit={handleImportSoldier} className="space-y-3.5">
-                <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase text-[#C5A059]">
-                  <Upload className="h-4 w-4" />
-                  <span>Мастер импорта действующего состава по Discord ID</span>
+              <form onSubmit={handleImportSoldier} className="space-y-4">
+                <div className="font-mono text-xs uppercase text-[#C5A059]">
+                  МАСТЕР ИМПОРТА ДЕЙСТВУЮЩЕГО СОСТАВА ПО DISCORD ID
                 </div>
                 <p className="text-xs text-[#8E929B]">
-                  При первом входе через Discord OAuth2 аккаунт бойца автоматически привяжется к этой карточке без прохождения анкет.
+                  При первом входе бойца через Discord OAuth2 его профиль автоматически свяжется с импортированным делом без прохождения анкет.
                 </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    required
-                    value={importDiscordId}
-                    onChange={(e) => setImportDiscordId(e.target.value)}
-                    placeholder="Discord ID (18 цифр) *"
-                    className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                  />
-                  <input
-                    type="text"
-                    required
-                    value={importCallsign}
-                    onChange={(e) => setImportCallsign(e.target.value)}
-                    placeholder="Позывной *"
-                    className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                  />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
+                      DISCORD ID (17–19 ЦИФР) *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={importDiscordId}
+                      onChange={(e) => setImportDiscordId(e.target.value)}
+                      placeholder="123456789012345678"
+                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm font-mono text-[#F2F2F2]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
+                      ПОЗЫВНОЙ *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={importCallsign}
+                      onChange={(e) => setImportCallsign(e.target.value)}
+                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
+                    />
+                  </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    value={importFio}
-                    onChange={(e) => setImportFio(e.target.value)}
-                    placeholder="Игровое ФИО"
-                    className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                  />
-                  <input
-                    type="text"
-                    value={importServiceNum}
-                    onChange={(e) => setImportServiceNum(e.target.value)}
-                    placeholder="Личный номер (напр. ИСК-001)"
-                    className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                  />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
+                      ИГРОВОЕ ФИО
+                    </label>
+                    <input
+                      type="text"
+                      value={importFio}
+                      onChange={(e) => setImportFio(e.target.value)}
+                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
+                      ЛИЧНЫЙ № / ЖЕТОН
+                    </label>
+                    <input
+                      type="text"
+                      value={importServiceNum}
+                      onChange={(e) => setImportServiceNum(e.target.value)}
+                      placeholder="ИСК-002"
+                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm font-mono text-[#F2F2F2]"
+                    />
+                  </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <select
-                    value={importDept}
-                    onChange={(e) => setImportDept(e.target.value)}
-                    className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                  >
-                    {['ИГШ', 'ИСпК', 'ИСК', 'ИВК', 'ИСБ', 'ИСИ', 'ИСО'].map((d) => (
-                      <option key={d} value={d}>{d}</option>
-                    ))}
-                  </select>
-                  <select
-                    value={importRankId}
-                    onChange={(e) => setImportRankId(Number(e.target.value))}
-                    className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#DFC07A]"
-                  >
-                    {ranks
-                      .filter((r) => Number(r.rank_order ?? r.id) > 0)
-                      .map((r) => {
-                        const orderVal = Number(r.rank_order ?? r.id);
-                        return (
-                          <option key={r.id} value={orderVal}>
-                            {r.name || r.title} ({orderVal})
-                          </option>
-                        );
-                      })}
-                  </select>
-                  <input
-                    type="text"
-                    value={importPosition}
-                    onChange={(e) => setImportPosition(e.target.value)}
-                    placeholder="Должность"
-                    className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                  />
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
+                      СОЕДИНЕНИЕ
+                    </label>
+                    <select
+                      value={importDept}
+                      onChange={(e) => setImportDept(e.target.value)}
+                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
+                    >
+                      {['ИГШ', 'ИСК', 'ИВК', 'ИСпК', 'ИСБ', 'ИСИ', 'ИСО'].map((d) => (
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
+                      ЗВАНИЕ (1–10)
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={10}
+                      value={importRankId}
+                      onChange={(e) => setImportRankId(Number(e.target.value))}
+                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs font-mono text-[#DFC07A]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
+                      ДОЛЖНОСТЬ
+                    </label>
+                    <input
+                      type="text"
+                      value={importPosition}
+                      onChange={(e) => setImportPosition(e.target.value)}
+                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
+                    />
+                  </div>
                 </div>
+
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full rounded-[4px] bg-imperial-gold-grad py-3 font-mono text-xs font-bold uppercase text-[#121316]"
+                  className="w-full flex items-center justify-center gap-2 rounded-[4px] bg-imperial-gold-grad px-5 py-3 font-mono text-xs font-bold uppercase text-[#121316]"
                 >
-                  ИМПОРТИРОВАТЬ КАРТОЧКУ В АСУ
+                  <Upload className="h-4 w-4" />
+                  <span>ИМПОРТИРОВАТЬ ЛИЧНОЕ ДЕЛО</span>
                 </button>
               </form>
             </TacticalCard>
@@ -973,42 +1058,65 @@ export function CommandCenter({
 
           {asuSubTab === 'awards' && (
             <TacticalCard className="p-5 sm:p-6">
-              <form onSubmit={handleIssueAward} className="space-y-3.5">
-                <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase text-[#C5A059]">
-                  <Award className="h-4 w-4" />
-                  <span>Приказ о награждении (13 госнаград 8-го ОТО)</span>
+              <form onSubmit={handleIssueAward} className="space-y-4">
+                <div className="font-mono text-xs uppercase text-[#C5A059]">
+                  НАГРАЖДЕНИЕ ВОЕННОСЛУЖАЩЕГО (13 ГОСНАГРАД 8-ГО ОТО)
                 </div>
-                <select
-                  value={selectedSoldierId}
-                  onChange={(e) => handleSelectSoldier(e.target.value)}
-                  className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2.5 text-sm text-[#F2F2F2]"
-                >
-                  {activeRoster.map((p) => (
-                    <option key={p.id} value={p.id}>{p.callsign || 'Боец'}</option>
-                  ))}
-                </select>
-                <select
-                  value={awardTitle}
-                  onChange={(e) => setAwardTitle(e.target.value)}
-                  className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2.5 text-sm text-[#DFC07A]"
-                >
-                  {AWARDS_CATALOG.map((aw) => (
-                    <option key={aw} value={aw}>{aw}</option>
-                  ))}
-                </select>
-                <input
-                  type="text"
-                  value={awardReason}
-                  onChange={(e) => setAwardReason(e.target.value)}
-                  placeholder="Основание награждения..."
-                  className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                />
+
+                <div>
+                  <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
+                    НАГРАЖДАЕМЫЙ БОЕЦ
+                  </label>
+                  <select
+                    value={selectedSoldierId}
+                    onChange={(e) => setSelectedSoldierId(e.target.value)}
+                    className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2.5 text-sm text-[#F2F2F2]"
+                  >
+                    {activeRoster.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.callsign || 'Боец'} ({p.department_code || 'Резерв'})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
+                    ГОСУДАРСТВЕННАЯ ИЛИ ВЕДОМСТВЕННАЯ НАГРАДА
+                  </label>
+                  <select
+                    value={awardTitle}
+                    onChange={(e) => setAwardTitle(e.target.value)}
+                    className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2.5 text-sm text-[#DFC07A]"
+                  >
+                    {AWARDS_CATALOG.map((a) => (
+                      <option key={a} value={a}>
+                        {a}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
+                    ОСНОВАНИЕ / НОМЕР ПРИКАЗА ИГШ
+                  </label>
+                  <input
+                    type="text"
+                    value={awardReason}
+                    onChange={(e) => setAwardReason(e.target.value)}
+                    placeholder="Напр.: Приказ ИГШ №014 за проявленное мужество"
+                    className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
+                  />
+                </div>
+
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full rounded-[4px] bg-imperial-gold-grad py-3 font-mono text-xs font-bold uppercase text-[#121316]"
+                  className="w-full flex items-center justify-center gap-2 rounded-[4px] bg-imperial-gold-grad px-5 py-3 font-mono text-xs font-bold uppercase text-[#121316]"
                 >
-                  ОФОРМИТЬ ПРИКАЗ О НАГРАЖДЕНИИ
+                  <Award className="h-4 w-4" />
+                  <span>ВРУЧИТЬ НАГРАДУ В ЛИЧНОЕ ДЕЛО</span>
                 </button>
               </form>
             </TacticalCard>
@@ -1016,7 +1124,7 @@ export function CommandCenter({
         </div>
       )}
 
-      {terminal !== 'asu' && (
+      {(terminal === 'asb' || terminal === 'asi' || terminal === 'alert') && (
         <CommandSecurityTraining
           terminal={terminal}
           activeActor={activeActor}
@@ -1025,9 +1133,6 @@ export function CommandCenter({
           disciplinaryList={disciplinaryList}
           complaintsList={complaintsList}
           activeAlertObj={activeAlertObj}
-          isHighCommand={isHighCommand}
-          canAccessAsb={canAccessAsb}
-          canAccessAsi={canAccessAsi}
           busy={busy}
           setBusy={setBusy}
           setFeedback={setFeedback}
