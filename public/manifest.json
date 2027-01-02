@@ -1,24 +1,18 @@
 {
-  "name": "АСС «СКИПЕТР» // 8-ОТО «Имперский блок»",
-  "short_name": "АСС СКИПЕТР",
-  "description": "Единый цифровой штаб, реестр личного состава и кадрово-уставная платформа 8-го ОТО «Имперский блок»",
-  "start_url": "/profile",
+  "name": "Имперский блок // АСС «СКИПЕТР»",
+  "short_name": "Имперский блок",
+  "description": "Единый цифровой штаб 8-го Оперативно-тактического объединения «Имперский блок»",
+  "start_url": "/hq",
   "display": "standalone",
   "background_color": "#121316",
   "theme_color": "#121316",
-  "orientation": "portrait-primary",
+  "orientation": "portrait",
   "icons": [
     {
-      "src": "/icon-192.svg",
-      "sizes": "192x192",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/icon-512.svg",
+      "src": "/A5FDC5A8-C9A8-48F3-9E8F-C50883E84C80.jpeg",
       "sizes": "512x512",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/jpeg",
+      "purpose": "any"
     }
   ]
 }
