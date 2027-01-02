@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { PortalShell } from '@/components/shell/PortalShell';
 import type { SoldierProfile, PublicAlertStatus } from '@/types/database';
@@ -12,6 +12,7 @@ export default function PortalLayout({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [profile, setProfile] = useState<SoldierProfile | null>(null);
@@ -61,11 +62,14 @@ export default function PortalLayout({
           return;
         }
 
-        if (
-          resolvedProfile.onboarding_status === 'approved_rookie' ||
-          resolvedProfile.onboarding_status === 'in_training_kmb'
-        ) {
+        if (resolvedProfile.onboarding_status === 'approved_rookie') {
           if (active) router.replace('/onboarding/register');
+          return;
+        }
+
+        // Если курсант на КМБ зашёл в штаб (/hq), направляем его на учебный сервер ИСИ (/unit)
+        if (resolvedProfile.onboarding_status === 'in_training_kmb' && pathname === '/hq') {
+          if (active) router.replace('/unit');
           return;
         }
 
@@ -74,7 +78,7 @@ export default function PortalLayout({
           supabase
             .from('ranks')
             .select('*')
-            .eq('rank_order', Number(resolvedProfile.rank_id ?? 1))
+            .eq('rank_order', Number(resolvedProfile.rank_id ?? 0))
             .maybeSingle(),
         ]);
 
@@ -82,6 +86,12 @@ export default function PortalLayout({
           resolvedProfile.ranks = {
             ...rankData,
             title: rankData.name || rankData.title,
+          };
+        } else if (Number(resolvedProfile.rank_id ?? 0) === 0) {
+          resolvedProfile.ranks = {
+            rank_order: 0,
+            name: 'Курсант',
+            title: 'Курсант',
           };
         }
 
@@ -99,7 +109,7 @@ export default function PortalLayout({
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [router, pathname]);
 
   if (errorMsg) {
     return (
