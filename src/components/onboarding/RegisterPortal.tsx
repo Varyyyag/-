@@ -2,7 +2,17 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { ExternalLink, FileText } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+
+interface LibraryDoc {
+  id: string;
+  code: string | null;
+  category: string | null;
+  title: string;
+  doc_url: string | null;
+  content: string | null;
+}
 
 interface RegisterPortalProps {
   profileId: string;
@@ -13,6 +23,7 @@ interface RegisterPortalProps {
     answers: Record<string, any>;
     created_at: string;
   } | null;
+  libraryDocs?: LibraryDoc[];
 }
 
 const BASIC_VUS_BY_CORPS: Record<string, string[]> = {
@@ -28,10 +39,38 @@ const BASIC_VUS_BY_CORPS: Record<string, string[]> = {
   ],
 };
 
+const ROOKIE_HANDBOOK_ITEMS = [
+  {
+    roman: 'I',
+    fallbackCode: 'ОУ №001',
+    defaultTitle: 'Общевойсковой устав 8-го ОТО',
+    keywords: ['общевойсков', 'оу'],
+  },
+  {
+    roman: 'II',
+    fallbackCode: 'ДУ №001',
+    defaultTitle: 'Дисциплинарный устав 8-го ОТО',
+    keywords: ['дисциплинар', 'ду'],
+  },
+  {
+    roman: 'III',
+    fallbackCode: 'СУ №001',
+    defaultTitle: 'Строевой устав 8-го ОТО',
+    keywords: ['строев', 'су'],
+  },
+  {
+    roman: 'IV',
+    fallbackCode: 'ПН-001',
+    defaultTitle: 'Памятка новобранца 8-го ОТО',
+    keywords: ['памятк', 'новобранц'],
+  },
+];
+
 export function RegisterPortal({
   profileId,
   discordUsername,
   existingApplication,
+  libraryDocs = [],
 }: RegisterPortalProps) {
   const router = useRouter();
   const supabase = createClient();
@@ -54,12 +93,32 @@ export function RegisterPortal({
     setDesiredVus(BASIC_VUS_BY_CORPS[unit][0]);
   };
 
+  // Автоматический поиск актуальных документов и ссылок из общей библиотеки уставов
+  const resolvedHandbookDocs = ROOKIE_HANDBOOK_ITEMS.map((item) => {
+    const matched = libraryDocs.find((doc) => {
+      const hay = `${doc.title || ''} ${doc.code || ''}`.toLowerCase();
+      return item.keywords.some((kw) => hay.includes(kw));
+    });
+
+    const rawUrl =
+      matched?.doc_url ||
+      (String(matched?.content || '').match(/https?:\/\/[^\s]+/)?.[0] ?? null);
+
+    return {
+      ...item,
+      code: matched?.code || item.fallbackCode,
+      title: matched?.title || item.defaultTitle,
+      docUrl: rawUrl,
+      description: matched?.content || null,
+    };
+  });
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
     if (!confirmed) {
-      setError('Подтвердите ознакомление со Справочником 8-го ОТО «Имперский блок».');
+      setError('Подтвердите ознакомление со Справочником новобранца 8-го ОТО «Имперский блок».');
       return;
     }
     if (!gameFio.trim() || !callsign.trim() || !gameNick.trim()) {
@@ -82,7 +141,7 @@ export function RegisterPortal({
         game_fio: gameFio.trim(),
         desired_unit: desiredUnit,
         answers: {
-          'Discord': discordUsername,
+          Discord: discordUsername,
           'Игровое ФИО': gameFio.trim(),
           'Игровой позывной': callsign.trim(),
           'Игровой никнейм': gameNick.trim(),
@@ -141,7 +200,7 @@ export function RegisterPortal({
               : 'text-[#8E929B] hover:text-[#F2F2F2]'
           }`}
         >
-          1. СПРАВОЧНИК
+          1. СПРАВОЧНИК НОВОБРАНЦА
         </button>
         <button
           type="button"
@@ -157,45 +216,48 @@ export function RegisterPortal({
       </div>
 
       {tab === 'handbook' ? (
-        <div className="border border-[#C5A059]/20 bg-[#181A1F] p-5 sm:p-6 rounded-[4px] space-y-4 text-xs sm:text-sm text-[#D0CEC8]">
-          <div className="font-mono text-xs uppercase tracking-wider text-[#C5A059]">
-            ОТКРЫТЫЙ СПРАВОЧНИК 8-ГО ОТО «ИМПЕРСКИЙ БЛОК»
+        <div className="border border-[#C5A059]/20 bg-[#181A1F] p-5 sm:p-6 rounded-[4px] space-y-4">
+          <div className="flex items-center justify-between gap-2 border-b border-[#C5A059]/20 pb-3">
+            <div className="font-mono text-xs uppercase tracking-wider text-[#C5A059]">
+              СПРАВОЧНИК НОВОБРАНЦА 8-ГО ОТО «ИМПЕРСКИЙ БЛОК»
+            </div>
+            <span className="font-mono text-[10px] text-[#8E929B]">4 ДОКУМЕНТА</span>
           </div>
 
-          <div className="border-l-2 border-[#C5A059] pl-3.5 space-y-1">
-            <strong className="text-[#DFC07A] block text-xs font-mono uppercase">
-              I. Структура линейных корпусов (ИСК и ИВК)
-            </strong>
-            <p className="text-xs text-[#8E929B]">
-              • <span className="text-[#F2F2F2]">Имперский сухопутный корпус (ИСК):</span> 15-й ОМСП «Петроград» (пехота), 10-й ОТП «Славянка» (танки), 20-й ОАП «Орнамент» (артиллерия).
-            </p>
-            <p className="text-xs text-[#8E929B]">
-              • <span className="text-[#F2F2F2]">Имперский воздушный корпус (ИВК):</span> 7-й ОИП «Архангел» (истребители), 4-й ОВП «Фантом» (вертолёты), 10-й ОВТАП «Витязь» (транспортная авиация).
-            </p>
-          </div>
+          <div className="space-y-2.5">
+            {resolvedHandbookDocs.map((item) => (
+              <div
+                key={item.roman}
+                className="border border-[#C5A059]/20 bg-[#121316] p-3.5 sm:p-4 rounded-[4px] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 font-mono text-[10px] text-[#C5A059]">
+                    <FileText className="h-3.5 w-3.5" />
+                    <span>{item.roman}. {item.code}</span>
+                  </div>
+                  <div className="text-sm font-bold text-[#F2F2F2]">{item.title}</div>
+                  {item.description && !item.description.startsWith('http') && (
+                    <p className="text-xs text-[#8E929B] line-clamp-2">{item.description}</p>
+                  )}
+                </div>
 
-          <div className="border-l-2 border-[#C5A059] pl-3.5 space-y-1">
-            <strong className="text-[#DFC07A] block text-xs font-mono uppercase">
-              II. Требования к военнослужащим и дисциплина
-            </strong>
-            <p className="text-xs text-[#8E929B]">
-              • Возрастной ценз от 16 лет, гражданство РФ / РБ, отсутствие членства в сторонних кланах Harekat 2.
-            </p>
-            <p className="text-xs text-[#8E929B]">
-              • Соблюдение субординации, табельного комплекта боевого обмундирования (КБО) и обязательная явка на плановые сборы и учения.
-            </p>
-          </div>
-
-          <div className="border-l-2 border-[#C5A059] pl-3.5 space-y-1">
-            <strong className="text-[#DFC07A] block text-xs font-mono uppercase">
-              III. Программа КМБ (ООКС ИСИ) и правило 30-го уровня
-            </strong>
-            <p className="text-xs text-[#8E929B]">
-              • <span className="text-[#F2F2F2]">Уровень &lt; 30 (Курсант):</span> 3 этапа индивидуальной подготовки в ООКС ИСИ (адаптация управления в 3–4 пальца, освоение базовой ВУС, экзамен с порогом ≥80% и поединок).
-            </p>
-            <p className="text-xs text-[#8E929B]">
-              • <span className="text-[#2ECC71]">Уровень ≥ 30:</span> освобождение от прохождения КМБ по п. 1 Системы званий с направлением в очередь ОКО ИСО на прямое зачисление в звании Рядовой.
-            </p>
+                {item.docUrl ? (
+                  <a
+                    href={item.docUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-[4px] border border-[#C5A059] bg-[#C5A059]/15 px-3 py-2 font-mono text-[10px] font-bold uppercase text-[#DFC07A] hover:bg-[#C5A059] hover:text-[#121316] transition-colors shrink-0"
+                  >
+                    <span>ОТКРЫТЬ ФАЙЛ</span>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                ) : (
+                  <span className="font-mono text-[10px] uppercase text-[#8E929B] border border-white/10 px-2.5 py-1.5 rounded-[4px] shrink-0">
+                    ССЫЛКА ОЖИДАЕТСЯ В CMS
+                  </span>
+                )}
+              </div>
+            ))}
           </div>
 
           <div className="pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -206,7 +268,7 @@ export function RegisterPortal({
                 onChange={(e) => setConfirmed(e.target.checked)}
                 className="mt-0.5 accent-[#C5A059]"
               />
-              <span>Я изучил Справочник 8-го ОТО и обязуюсь соблюдать требования Объединения.</span>
+              <span>Я изучил Справочник новобранца и обязуюсь соблюдать Уставы 8-го ОТО.</span>
             </label>
             <button
               type="button"
@@ -344,7 +406,7 @@ export function RegisterPortal({
               onChange={(e) => setConfirmed(e.target.checked)}
               className="mt-0.5 accent-[#C5A059]"
             />
-            <span>Подтверждаю ознакомление со Справочником 8-го ОТО «Имперский блок».</span>
+            <span>Подтверждаю ознакомление со Справочником новобранца 8-го ОТО «Имперский блок».</span>
           </label>
 
           <button
