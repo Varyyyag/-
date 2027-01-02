@@ -208,13 +208,15 @@ export default function ProfilePage() {
     rankInfo?.name ||
     rankInfo?.title ||
     (rankOrder === 0 ? 'Курсант' : rankOrder === 10 ? 'Генерал-майор' : 'Рядовой');
-  const serviceNum = profile.service_number || profile.personal_number || 'Б/Н';
+  const serviceNum =
+    profile.badge_number || profile.service_number || profile.personal_number || 'Б/Н';
   const positionLabel =
     profile.position ||
     profile.position_title ||
     profile.vus_code ||
     (rankOrder === 0 ? 'Курсант (Обучение ИСИ)' : rankOrder === 10 ? 'Главнокомандующий' : 'Вне штата');
-  const opsCount = Number(profile.operations_count ?? profile.ops_count ?? 0);
+  const secondaryPositionLabel = profile.secondary_position || null;
+  const opsCount = Number(profile.combat_sorties ?? profile.operations_count ?? profile.ops_count ?? 0);
 
   const activeWarnings = disciplinary.filter(
     (d) => d.record_type === 'warning' && d.is_active !== false
@@ -266,6 +268,7 @@ export default function ProfilePage() {
             </span>
             <span className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-1 font-mono text-xs text-[#F2F2F2]">
               {profile.department_code || 'ВНЕ СОЕДИНЕНИЯ (РЕЗЕРВ)'}
+              {profile.squad_unit ? ` • ${profile.squad_unit}` : ''}
             </span>
             {profile.is_vrio && (
               <span className="rounded-[4px] border border-[#F39C12]/40 bg-[#F39C12]/10 px-3 py-1 font-mono text-xs text-[#F39C12]">
@@ -301,6 +304,15 @@ export default function ProfilePage() {
 
           <div className="rounded-[4px] border border-[#C5A059]/15 bg-[#121316] p-3.5">
             <div className="font-mono text-[10px] uppercase text-[#8E929B]">
+              ДОП. ДОЛЖНОСТЬ (СОВМЕЩЕНИЕ)
+            </div>
+            <div className="mt-1 font-bold text-[#DFC07A]">
+              {secondaryPositionLabel || 'Не назначена'}
+            </div>
+          </div>
+
+          <div className="rounded-[4px] border border-[#C5A059]/15 bg-[#121316] p-3.5">
+            <div className="font-mono text-[10px] uppercase text-[#8E929B]">
               ВЫСЛУГА В БЛОКЕ
             </div>
             <div className="mt-1 font-bold text-[#DFC07A]">{daysInService} ДН.</div>
@@ -316,12 +328,12 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          <div className="rounded-[4px] border border-[#C5A059]/15 bg-[#121316] p-3.5">
+          <div className="col-span-2 rounded-[4px] border border-[#C5A059]/15 bg-[#121316] p-3.5 flex items-center justify-between">
             <div className="font-mono text-[10px] uppercase text-[#8E929B]">
-              УЧЁТ ИСБ (ПРЕД / ВЫГ)
+              УЧЁТ ИСБ (ПРЕДУПРЕЖДЕНИЯ / ВЫГОВОРЫ)
             </div>
             <div
-              className={`mt-1 font-mono font-bold ${
+              className={`font-mono font-bold ${
                 hasPenalties ? 'text-[#E74C3C]' : 'text-[#2ECC71]'
               }`}
             >
