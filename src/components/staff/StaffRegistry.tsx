@@ -11,6 +11,7 @@ import {
   Plus,
   Layers,
   Clock,
+  X,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { TacticalCard } from '@/components/ui/TacticalCard';
@@ -435,7 +436,10 @@ export function StaffRegistry({
             {filteredRoster.map((soldier) => {
               const isMasked = soldier.department_code === 'ИСпК' && !canSeeSecretIspk;
               const rankTitle = getRankTitle(soldier.rank_id);
-              const serviceNum = soldier.service_number || soldier.personal_number || 'Б/Н';
+              const serviceNum =
+                soldier.badge_number || soldier.service_number || soldier.personal_number || 'Б/Н';
+              const mainRole = soldier.position || soldier.position_title || soldier.game_fio || 'В строю';
+              const secRole = soldier.secondary_position;
 
               return (
                 <button
@@ -464,9 +468,17 @@ export function StaffRegistry({
                             <span className="rounded-[4px] border border-[#C5A059]/30 bg-[#121316] px-2 py-0.5 font-mono text-[10px] text-[#DFC07A]">
                               {soldier.department_code || '—'}
                             </span>
+                            {soldier.squad_unit && (
+                              <span className="rounded-[4px] border border-white/15 bg-[#121316] px-1.5 py-0.5 font-mono text-[10px] text-[#8E929B]">
+                                {soldier.squad_unit}
+                              </span>
+                            )}
                           </div>
                           <div className="text-xs text-[#8E929B] truncate">
-                            {rankTitle} • {soldier.position || soldier.position_title || soldier.game_fio || 'В строю'}
+                            {rankTitle} • {mainRole}
+                            {secRole ? (
+                              <span className="text-[#DFC07A]"> + [Доп.: {secRole}]</span>
+                            ) : null}
                           </div>
                         </div>
 
@@ -534,7 +546,12 @@ export function StaffRegistry({
                     'Слоты свободны'
                   ) : (
                     members
-                      .map((m) => `${m.callsign} (${m.position || m.position_title || 'Штат'})`)
+                      .map(
+                        (m) =>
+                          `${m.callsign} (${m.position || m.position_title || 'Штат'}${
+                            m.secondary_position ? ` / ${m.secondary_position}` : ''
+                          })`
+                      )
                       .join(', ')
                   )}
                 </div>
@@ -644,27 +661,27 @@ export function StaffRegistry({
                       type="button"
                       disabled={busy}
                       onClick={() => handleMarkAttendance(asm.id, 'in_ranks')}
-                      className={`py-2 px-3 rounded-[4px] border flex items-center justify-center gap-1.5 ${
+                      className={`flex items-center justify-center gap-1 rounded-[4px] border py-2 uppercase ${
                         myMark?.status === 'in_ranks'
                           ? 'border-[#2ECC71] bg-[#2ECC71] text-[#121316] font-bold'
-                          : 'border-[#2ECC71]/40 text-[#2ECC71]'
+                          : 'border-[#2ECC71]/40 bg-[#121316] text-[#2ECC71]'
                       }`}
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      <span>В СТРОЮ (ПРИБУДУ)</span>
+                      <span>БУДУ В СТРОЮ</span>
                     </button>
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => handleMarkAttendance(asm.id, 'inactive')}
-                      className={`py-2 px-3 rounded-[4px] border flex items-center justify-center gap-1.5 ${
+                      className={`flex items-center justify-center gap-1 rounded-[4px] border py-2 uppercase ${
                         myMark?.status === 'inactive'
-                          ? 'border-[#E74C3C] bg-[#E74C3C] text-[#121316] font-bold'
-                          : 'border-[#E74C3C]/40 text-[#E74C3C]'
+                          ? 'border-[#E74C3C] bg-[#E74C3C] text-white font-bold'
+                          : 'border-[#E74C3C]/40 bg-[#121316] text-[#E74C3C]'
                       }`}
                     >
                       <XCircle className="h-3.5 w-3.5" />
-                      <span>НЕАКТИВ / НЕ ПРИБУДУ</span>
+                      <span>НЕАКТИВ / РАПОРТ</span>
                     </button>
                   </div>
                 </TacticalCard>
@@ -675,56 +692,74 @@ export function StaffRegistry({
       )}
 
       {selectedSoldier && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
-          onClick={() => setSelectedSoldier(null)}
-        >
-          <div
-            className="w-full max-w-md rounded-[4px] border border-[#C5A059] bg-[#181A1F] p-6 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between border-b border-white/10 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <TacticalCard className="w-full max-w-md p-5 space-y-4 border-[#C5A059]/50">
+            <div className="flex items-center justify-between border-b border-[#C5A059]/20 pb-3">
               <div>
-                <div className="font-mono text-[10px] uppercase text-[#C5A059]">
-                  {selectedSoldier.service_number || 'ЛИЧНОЕ ДЕЛО'} • {selectedSoldier.department_code || 'Резерв'}
+                <div className="font-mono text-[10px] text-[#C5A059]">
+                  {selectedSoldier.badge_number || selectedSoldier.service_number || 'КАРТОЧКА УЧЁТА'}
                 </div>
-                <h3 className="text-lg font-bold uppercase text-[#F2F2F2]">
+                <div className="text-base font-bold uppercase text-[#F2F2F2]">
                   {selectedSoldier.callsign || 'Без позывного'}
-                </h3>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedSoldier(null)}
-                className="font-mono text-xs text-[#8E929B] hover:text-[#F2F2F2]"
+                className="rounded-[4px] border border-[#C5A059]/25 p-1.5 text-[#8E929B]"
               >
-                [ЗАКРЫТЬ]
+                <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="space-y-2 text-xs font-mono">
+            <div className="space-y-2 text-xs">
               <div className="flex justify-between">
-                <span className="text-[#8E929B]">ИГРОВОЕ ФИО:</span>
-                <span className="text-[#F2F2F2]">{selectedSoldier.game_fio || '—'}</span>
+                <span className="text-[#8E929B]">Игровое ФИО:</span>
+                <span className="font-semibold text-[#F2F2F2]">{selectedSoldier.game_fio || '—'}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#8E929B]">ВОИНСКОЕ ЗВАНИЕ:</span>
-                <span className="text-[#DFC07A]">{getRankTitle(selectedSoldier.rank_id)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#8E929B]">ДОЛЖНОСТЬ / ЕДИНИЦА:</span>
-                <span className="text-[#F2F2F2]">
-                  {selectedSoldier.position || selectedSoldier.position_title || '—'}
-                  {selectedSoldier.squad_unit ? ` [${selectedSoldier.squad_unit}]` : ''}
+                <span className="text-[#8E929B]">Воинское звание:</span>
+                <span className="font-semibold text-[#DFC07A]">
+                  {getRankTitle(selectedSoldier.rank_id)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#8E929B]">БОЕВЫЕ ВЫЕЗДЫ:</span>
-                <span className="text-[#2ECC71]">
-                  {selectedSoldier.operations_count ?? selectedSoldier.ops_count ?? 0}
+                <span className="text-[#8E929B]">Соединение:</span>
+                <span className="font-semibold text-[#F2F2F2]">
+                  {selectedSoldier.department_code || '—'}
+                  {selectedSoldier.squad_unit ? ` (${selectedSoldier.squad_unit})` : ''}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#8E929B]">Основная должность:</span>
+                <span className="font-semibold text-[#F2F2F2]">
+                  {selectedSoldier.position || selectedSoldier.position_title || 'В строю'}
+                </span>
+              </div>
+              {selectedSoldier.secondary_position && (
+                <div className="flex justify-between">
+                  <span className="text-[#8E929B]">Дополнительная должность:</span>
+                  <span className="font-semibold text-[#DFC07A]">
+                    {selectedSoldier.secondary_position}
+                  </span>
+                </div>
+              )}
+              {selectedSoldier.attached_service && (
+                <div className="flex justify-between">
+                  <span className="text-[#8E929B]">Прикомандирован:</span>
+                  <span className="font-semibold text-[#C5A059]">
+                    {selectedSoldier.attached_service}
+                  </span>
+                </div>
+              )}
+              <div className="flex justify-between">
+                <span className="text-[#8E929B]">Боевые выезды:</span>
+                <span className="font-mono font-semibold text-[#2ECC71]">
+                  {Number(selectedSoldier.combat_sorties ?? selectedSoldier.operations_count ?? 0)}
                 </span>
               </div>
             </div>
-          </div>
+          </TacticalCard>
         </div>
       )}
     </div>
