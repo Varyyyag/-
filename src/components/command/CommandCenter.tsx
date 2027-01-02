@@ -1,17 +1,19 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import {
-  ShieldAlert,
-  Award,
-  Radio,
-  Save,
-  Upload,
-} from 'lucide-react';
+import { ShieldAlert, Award, Save, Upload, RefreshCw } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { TacticalCard } from '@/components/ui/TacticalCard';
 import { CommandSecurityTraining } from '@/components/command/CommandSecurityTraining';
 import { TicketChatBox } from '@/components/ui/TicketChatBox';
+import {
+  DEPT_NAME_TO_CODE,
+  DEPT_ROLES_CATALOG,
+  POSITIONAL_AUTO_TIER,
+  TACTICAL_SLOTS_CATALOG,
+  AWARDS_CATALOG,
+  computeNextBadgeNumber,
+} from '@/lib/commandCatalogs';
 
 interface CommandCenterProps {
   currentProfile?: Record<string, any>;
@@ -25,135 +27,6 @@ interface CommandCenterProps {
   initialComplaints?: Record<string, any>[];
   initialReports?: Record<string, any>[];
 }
-
-const DEPT_NAME_TO_CODE: Record<string, string> = {
-  'Имперский Генеральный Штаб': 'ИГШ',
-  'Имперский сухопутный корпус': 'ИСК',
-  'Имперский воздушный корпус': 'ИВК',
-  'Имперский специальный корпус': 'ИСпК',
-  'Имперская служба безопасности': 'ИСБ',
-  'Имперская служба инструктирования': 'ИСИ',
-  'Имперская служба обеспечения': 'ИСО',
-};
-
-const DEPT_ROLES_CATALOG: Record<string, string[]> = {
-  ИГШ: [
-    'Главнокомандующий',
-    'Начальник ИГШ',
-    'Командующий ИСК',
-    'Командующий ИВК',
-    'Командующий ИСпК',
-    'Начальник ИСБ',
-    'Начальник ИСИ',
-    'Начальник ИСО',
-  ],
-  ИСК: [
-    'Стрелок',
-    'Снайпер',
-    'Пулеметчик',
-    'Наводчик орудия ОБТ',
-    'Механик-водитель ОБТ',
-    'Наводчик орудия САУ',
-    'Механик-водитель САУ',
-    'Медик',
-    'Водитель',
-    'Оператор дронов',
-    'Корректировщик',
-    'Зенитчик',
-    'Командир 15-го ОМСП',
-    'Командир 10-го ОТП',
-    'Командир 20-го ОАП',
-  ],
-  ИВК: [
-    'Пилот БС',
-    'Штурман БС',
-    'Пилот БВ',
-    'Штурман БВ',
-    'Пилот ТС',
-    'Регулировщик',
-    'Командир 7-го ОИП',
-    'Командир 4-го ОВП ИВК',
-    'Командир 10-го ОВТАП',
-  ],
-  ИСпК: [
-    'Стрелок ОСО',
-    'Снайпер ОСО',
-    'Пулемётчик ОСО',
-    'Агент ОАО',
-    'Агент ОПО',
-    'Медик',
-    'Зенитчик',
-    'Командир ОСО «Мгла»',
-    'Командир ОАО «Тьма»',
-    'Командир ОПО «Культ»',
-  ],
-  ИСБ: [
-    'Общевойсковой инспектор',
-    'Стрелок-пограничник',
-    'Снайпер',
-    'Пулемётчик',
-    'Куратор ИСК',
-    'Куратор ИВК',
-    'Куратор ИСпК',
-    'Общевойсковой куратор',
-    'Командир ОВП',
-    'Командир ОВК',
-    'Командир ОПС',
-  ],
-  ИСИ: ['Инструктор ООКС', 'Инструктор ООЛС'],
-  ИСО: ['Сотрудник ОКО', 'Сотрудник ОИО', 'Начальник ОКО', 'Начальник ОИО'],
-};
-
-const POSITIONAL_AUTO_TIER: Record<string, number> = {
-  Главнокомандующий: 10,
-  'Начальник ИГШ': 9,
-  'Командующий ИСК': 9,
-  'Командующий ИВК': 9,
-  'Командующий ИСпК': 9,
-  'Начальник ИСБ': 9,
-  'Начальник ИСИ': 9,
-  'Начальник ИСО': 9,
-  'Командир 15-го ОМСП': 8,
-  'Командир 10-го ОТП': 8,
-  'Командир 20-го ОАП': 8,
-  'Командир 7-го ОИП': 8,
-  'Командир 4-го ОВП ИВК': 8,
-  'Командир 10-го ОВТАП': 8,
-  'Командир ОСО «Мгла»': 8,
-  'Командир ОАО «Тьма»': 8,
-  'Командир ОПО «Культ»': 8,
-  'Командир ОВП': 8,
-  'Командир ОВК': 8,
-  'Командир ОПС': 8,
-  'Начальник ОКО': 8,
-  'Начальник ОИО': 8,
-};
-
-const TACTICAL_SLOT_CODES = [
-  'П-1', 'П-2', 'П-3',
-  'Т-1', 'Т-2', 'Т-3', 'Т-4', 'Т-5', 'Т-6',
-  'А-1', 'А-2', 'А-3', 'А-4', 'А-5', 'А-6',
-  'И-1', 'И-2', 'И-3', 'И-4', 'И-5',
-  'В-1', 'В-2', 'В-3', 'В-4', 'В-5',
-  'ТБ-1', 'ТБ-2', 'ТБ-3', 'ТБ-4', 'ТБ-5',
-  'ОСО-1', 'ОСО-2', 'ОАО-1', 'ОАО-2', 'ОПО-1',
-];
-
-const AWARDS_CATALOG = [
-  'Медаль «Золотая звезда»',
-  'Орден Мужества',
-  'Знак отличия – Георгиевский крест I степени',
-  'Знак отличия – Георгиевский крест II степени',
-  'Знак отличия – Георгиевский крест III степени',
-  'Знак отличия – Георгиевский крест IV степени',
-  'Медаль «За спортивные достижения»',
-  'Медаль «За противодействие шпионажу»',
-  'Медаль «За поддержание правопорядка»',
-  'Медаль «За противодействие интервенции»',
-  'Медаль «За информационное противодействие»',
-  'Медаль «За кадровое обеспечение»',
-  'Медаль «За учебное обеспечение»',
-];
 
 export function CommandCenter({
   currentProfile: propCurrentProfile,
@@ -187,37 +60,45 @@ export function CommandCenter({
     [profiles]
   );
 
-  const [selectedSoldierId, setSelectedSoldierId] = useState<string>(
-    activeRoster[0]?.id || initialProfiles[0]?.id || ''
-  );
+  const initialSoldier = activeRoster[0] || initialProfiles[0] || null;
+  const initialDeptVal = initialSoldier?.department_code || 'ИСК';
+  const initialExistingBadge =
+    initialSoldier?.service_number ||
+    initialSoldier?.personal_number ||
+    initialSoldier?.badge_number ||
+    '';
+
+  const [selectedSoldierId, setSelectedSoldierId] = useState<string>(initialSoldier?.id || '');
   const selectedSoldier = useMemo(
     () => profiles.find((p) => p.id === selectedSoldierId) || null,
     [profiles, selectedSoldierId]
   );
 
-  const [editCallsign, setEditCallsign] = useState(selectedSoldier?.callsign || '');
-  const [editFio, setEditFio] = useState(selectedSoldier?.game_fio || '');
+  const [editCallsign, setEditCallsign] = useState(initialSoldier?.callsign || '');
+  const [editFio, setEditFio] = useState(initialSoldier?.game_fio || '');
   const [editServiceNum, setEditServiceNum] = useState(
-    selectedSoldier?.service_number || selectedSoldier?.personal_number || ''
+    initialExistingBadge || computeNextBadgeNumber(initialDeptVal, profiles, initialSoldier?.id)
   );
-  const [editRankId, setEditRankId] = useState<number>(Number(selectedSoldier?.rank_id ?? 1));
-  const [editDept, setEditDept] = useState(selectedSoldier?.department_code || 'ИСК');
-  const [editAttached, setEditAttached] = useState(selectedSoldier?.attached_service || '');
+  const [editRankId, setEditRankId] = useState<number>(Number(initialSoldier?.rank_id ?? 1));
+  const [editDept, setEditDept] = useState(initialDeptVal);
+  const [editAttached, setEditAttached] = useState(initialSoldier?.attached_service || '');
   const [editPosition, setEditPosition] = useState(
-    selectedSoldier?.position || selectedSoldier?.position_title || ''
+    initialSoldier?.position ||
+      initialSoldier?.position_title ||
+      (DEPT_ROLES_CATALOG[initialDeptVal]?.[0] ?? 'Стрелок')
   );
-  const [editSquadUnit, setEditSquadUnit] = useState(selectedSoldier?.squad_unit || '');
+  const [editSquadUnit, setEditSquadUnit] = useState(initialSoldier?.squad_unit || '');
   const [editOpsCount, setEditOpsCount] = useState<number>(
-    Number(selectedSoldier?.operations_count ?? selectedSoldier?.ops_count ?? 0)
+    Number(initialSoldier?.operations_count ?? initialSoldier?.ops_count ?? 0)
   );
-  const [editStatus, setEditStatus] = useState(selectedSoldier?.onboarding_status || 'active_duty');
-  const [editIsVrio, setEditIsVrio] = useState(Boolean(selectedSoldier?.is_vrio));
+  const [editStatus, setEditStatus] = useState(initialSoldier?.onboarding_status || 'active_duty');
+  const [editIsVrio, setEditIsVrio] = useState(Boolean(initialSoldier?.is_vrio));
 
   const [importDiscordId, setImportDiscordId] = useState('');
   const [importCallsign, setImportCallsign] = useState('');
   const [importFio, setImportFio] = useState('');
-  const [importServiceNum, setImportServiceNum] = useState('');
   const [importDept, setImportDept] = useState('ИСК');
+  const [importServiceNum, setImportServiceNum] = useState(computeNextBadgeNumber('ИСК', profiles));
   const [importRankId, setImportRankId] = useState<number>(1);
   const [importPosition, setImportPosition] = useState('Стрелок');
 
@@ -239,13 +120,18 @@ export function CommandCenter({
     setSelectedSoldierId(id);
     const s = profiles.find((p) => p.id === id);
     if (s) {
+      const nextDept = s.department_code || 'ИСК';
+      const existingBadge = s.service_number || s.personal_number || s.badge_number || '';
+      const roles = DEPT_ROLES_CATALOG[nextDept] || DEPT_ROLES_CATALOG['ИСК'];
+      const currentPos = s.position || s.position_title || '';
+
       setEditCallsign(s.callsign || '');
       setEditFio(s.game_fio || '');
-      setEditServiceNum(s.service_number || s.personal_number || '');
+      setEditDept(nextDept);
+      setEditServiceNum(existingBadge || computeNextBadgeNumber(nextDept, profiles, s.id));
       setEditRankId(Number(s.rank_id ?? 1));
-      setEditDept(s.department_code || 'ИСК');
       setEditAttached(s.attached_service || '');
-      setEditPosition(s.position || s.position_title || '');
+      setEditPosition(currentPos || roles[0] || '');
       setEditSquadUnit(s.squad_unit || '');
       setEditOpsCount(Number(s.operations_count ?? s.ops_count ?? 0));
       setEditStatus(s.onboarding_status || 'active_duty');
@@ -253,25 +139,40 @@ export function CommandCenter({
     }
   };
 
+  const handleDeptChange = (nextDept: string) => {
+    setEditDept(nextDept);
+    const roles = DEPT_ROLES_CATALOG[nextDept] || [];
+    if (roles.length > 0 && !roles.includes(editPosition)) {
+      setEditPosition(roles[0]);
+      if (POSITIONAL_AUTO_TIER[roles[0]] && editRankId < POSITIONAL_AUTO_TIER[roles[0]]) {
+        setEditRankId(POSITIONAL_AUTO_TIER[roles[0]]);
+      }
+    }
+
+    if (!editServiceNum || !editServiceNum.startsWith(`${nextDept}-`)) {
+      setEditServiceNum(computeNextBadgeNumber(nextDept, profiles, selectedSoldierId));
+    }
+
+    if (editSquadUnit) {
+      const slotObj = TACTICAL_SLOTS_CATALOG.find((sl) => sl.code === editSquadUnit);
+      if (slotObj && slotObj.dept !== nextDept) {
+        setEditSquadUnit('');
+      }
+    }
+  };
+
   const refreshAll = async () => {
     const supabase = createClient();
     const [profRes, appRes, discRes, compRes, repRes] = await Promise.all([
       supabase.from('profiles').select('*').order('rank_id', { ascending: false }),
-      supabase
-        .from('rookie_applications')
-        .select('*')
-        .order('created_at', { ascending: false }),
+      supabase.from('rookie_applications').select('*').order('created_at', { ascending: false }),
       supabase
         .from('disciplinary_records')
         .select('*, profiles(callsign, department_code)')
         .order('created_at', { ascending: false })
         .limit(25),
       supabase.from('isb_complaints').select('*').order('created_at', { ascending: false }).limit(25),
-      supabase
-        .from('reports')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(25),
+      supabase.from('reports').select('*').order('created_at', { ascending: false }).limit(25),
     ]);
 
     const pList = profRes.data || profiles;
@@ -330,7 +231,6 @@ export function CommandCenter({
     setApplications((prev) =>
       prev.map((item) => (item.id === app.id ? { ...item, status: decision } : item))
     );
-
     setFeedback({
       type: 'ok',
       text: decision === 'approved' ? 'Заявка кандидата одобрена.' : 'Заявка отклонена.',
@@ -360,33 +260,38 @@ export function CommandCenter({
       if (soldier) {
         const patch: Record<string, any> = {};
 
-        // 1. Автозачисление по РАПОРТ (ВСТУПЛЕНИЕ)
         if (rType.includes('ВСТУПЛЕНИЕ')) {
           const desiredDeptName = String(payload['ЖЕЛАЕМОЕ СОЕДИНЕНИЕ'] || '').trim();
           const mappedCode = DEPT_NAME_TO_CODE[desiredDeptName] || desiredDeptName;
           if (mappedCode) {
+            const autoBadge = computeNextBadgeNumber(mappedCode, profiles, soldier.id);
             patch.department_code = mappedCode;
             patch.onboarding_status = 'active_duty';
+            if ('service_number' in soldier) patch.service_number = autoBadge;
+            if ('personal_number' in soldier) patch.personal_number = autoBadge;
+            if ('badge_number' in soldier) patch.badge_number = autoBadge;
             if (Number(soldier.rank_id ?? 0) < 1) {
               patch.rank_id = 1;
               patch.rank_assigned_at = new Date().toISOString();
             }
-            autoNote = ` Боец автоматически зачислен в ${mappedCode} (назначьте жетон и слот в «Кадровом приказе»).`;
+            autoNote = ` Зачислен в ${mappedCode} с автоматическим номером ${autoBadge}.`;
           }
         }
 
-        // 2. Автоперевод по РАПОРТ (ПЕРЕВОД)
         if (rType.includes('ПЕРЕВОД')) {
           const toDeptName = String(payload['ПЕРЕВОД В КАКОЕ СОЕДИНЕНИЕ'] || '').trim();
           const mappedCode = DEPT_NAME_TO_CODE[toDeptName] || toDeptName;
           if (mappedCode) {
+            const autoBadge = computeNextBadgeNumber(mappedCode, profiles, soldier.id);
             patch.department_code = mappedCode;
+            if ('service_number' in soldier) patch.service_number = autoBadge;
+            if ('personal_number' in soldier) patch.personal_number = autoBadge;
+            if ('badge_number' in soldier) patch.badge_number = autoBadge;
             if ('squad_unit' in soldier) patch.squad_unit = null;
-            autoNote = ` Боец автоматически переведён в ${mappedCode}.`;
+            autoNote = ` Переведён в ${mappedCode} с новым жетоном ${autoBadge}.`;
           }
         }
 
-        // 3. Автоназначение по РАПОРТ (ДОЛЖНОСТЬ)
         if (rType.includes('ДОЛЖНОСТЬ')) {
           const desiredRole = String(
             payload['ЖЕЛАЕМАЯ ДОЛЖНОСТЬ'] || payload['ДОЛЖНОСТЬ'] || ''
@@ -401,7 +306,7 @@ export function CommandCenter({
               patch.rank_id = POSITIONAL_AUTO_TIER[desiredRole];
               patch.rank_assigned_at = new Date().toISOString();
             }
-            autoNote = ` Должность «${desiredRole}» автоматически внесена в личное дело.`;
+            autoNote = ` Должность «${desiredRole}» внесена в личное дело.`;
           }
         }
 
@@ -458,6 +363,10 @@ export function CommandCenter({
     }
 
     const isBan = editStatus === 'blacklisted';
+    const finalServiceNum = isBan
+      ? null
+      : editServiceNum.trim() || computeNextBadgeNumber(editDept, profiles, selectedSoldierId);
+
     const supabase = createClient();
     const payload: Record<string, any> = {
       callsign: editCallsign.trim() || null,
@@ -470,8 +379,9 @@ export function CommandCenter({
     };
 
     if (editRankId !== oldRank) payload.rank_assigned_at = new Date().toISOString();
-    if ('service_number' in selectedSoldier) payload.service_number = editServiceNum.trim() || null;
-    if ('personal_number' in selectedSoldier) payload.personal_number = editServiceNum.trim() || null;
+    if ('service_number' in selectedSoldier) payload.service_number = finalServiceNum;
+    if ('personal_number' in selectedSoldier) payload.personal_number = finalServiceNum;
+    if ('badge_number' in selectedSoldier) payload.badge_number = finalServiceNum;
     if ('position' in selectedSoldier) payload.position = isBan ? null : editPosition.trim() || null;
     if ('position_title' in selectedSoldier) payload.position_title = isBan ? null : editPosition.trim() || null;
     if ('squad_unit' in selectedSoldier) payload.squad_unit = isBan ? null : editSquadUnit.trim() || null;
@@ -482,6 +392,7 @@ export function CommandCenter({
     if (error) {
       setFeedback({ type: 'err', text: `Ошибка приказа: ${error.message}` });
     } else {
+      if (finalServiceNum) setEditServiceNum(finalServiceNum);
       if (isBan) {
         const targetDisId = selectedSoldier.discord_id || selectedSoldier.id;
         await supabase.from('blacklist_registry').delete().eq('discord_id', targetDisId);
@@ -497,7 +408,7 @@ export function CommandCenter({
         type: 'ok',
         text: isBan
           ? 'Пользователь исключён в ЧС Блока и перенесён в Реестр ЧС.'
-          : 'Кадровый приказ ИГШ успешно утверждён.',
+          : `Кадровый приказ ИГШ утверждён (личный номер: ${finalServiceNum || '—'}).`,
       });
       await refreshAll();
     }
@@ -511,12 +422,16 @@ export function CommandCenter({
     setFeedback(null);
     const supabase = createClient();
 
+    const finalImportBadge =
+      importServiceNum.trim() || computeNextBadgeNumber(importDept, profiles);
+
     const { error } = await supabase.from('profiles').upsert(
       {
         discord_id: importDiscordId.trim(),
         callsign: importCallsign.trim(),
         game_fio: importFio.trim() || null,
-        service_number: importServiceNum.trim() || null,
+        service_number: finalImportBadge,
+        badge_number: finalImportBadge,
         department_code: importDept,
         rank_id: Number(importRankId),
         position: importPosition,
@@ -530,12 +445,12 @@ export function CommandCenter({
     } else {
       setFeedback({
         type: 'ok',
-        text: `Личное дело (${importCallsign}) импортировано и привязано к Discord ID ${importDiscordId}.`,
+        text: `Личное дело (${importCallsign} • жетон ${finalImportBadge}) импортировано и привязано к Discord ID ${importDiscordId}.`,
       });
       setImportDiscordId('');
       setImportCallsign('');
       setImportFio('');
-      setImportServiceNum('');
+      setImportServiceNum(computeNextBadgeNumber(importDept, profiles));
       await refreshAll();
     }
     setBusy(false);
@@ -569,6 +484,20 @@ export function CommandCenter({
   const asuQueueTotal = pendingApps.length + pendingReports.length;
 
   const availableRoles = DEPT_ROLES_CATALOG[editDept] || DEPT_ROLES_CATALOG['ИСК'];
+  const filteredSlots = useMemo(() => {
+    const byDept = TACTICAL_SLOTS_CATALOG.filter((s) => s.dept === editDept);
+    return byDept.length > 0 ? byDept : TACTICAL_SLOTS_CATALOG;
+  }, [editDept]);
+
+  const slotOccupancy = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const p of activeRoster) {
+      if (p.squad_unit) {
+        counts[p.squad_unit] = (counts[p.squad_unit] || 0) + 1;
+      }
+    }
+    return counts;
+  }, [activeRoster]);
 
   return (
     <div className="space-y-5">
@@ -671,11 +600,7 @@ export function CommandCenter({
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 font-mono text-[10px]">
             {[
               { id: 'personnel', label: 'КАДРОВЫЙ ПРИКАЗ' },
-              {
-                id: 'apps',
-                label: `ОЧЕРЕДЬ (${asuQueueTotal})`,
-                hasDot: asuQueueTotal > 0,
-              },
+              { id: 'apps', label: `ОЧЕРЕДЬ (${asuQueueTotal})`, hasDot: asuQueueTotal > 0 },
               { id: 'import', label: 'ИМПОРТ ПО DISCORD ID' },
               { id: 'awards', label: 'НАГРАЖДЕНИЕ' },
             ].map((st) => (
@@ -690,9 +615,7 @@ export function CommandCenter({
                 }`}
               >
                 <span>{st.label}</span>
-                {st.hasDot && (
-                  <span className="h-2 w-2 rounded-full bg-[#E74C3C] animate-pulse" />
-                )}
+                {st.hasDot && <span className="h-2 w-2 rounded-full bg-[#E74C3C] animate-pulse" />}
               </button>
             ))}
           </div>
@@ -733,15 +656,28 @@ export function CommandCenter({
 
                   <div>
                     <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1.5">
-                      ЛИЧНЫЙ НОМЕР / ЖЕТОН
+                      ЛИЧНЫЙ НОМЕР / ЖЕТОН (АВТОРАСЧЁТ)
                     </label>
-                    <input
-                      type="text"
-                      value={editServiceNum}
-                      onChange={(e) => setEditServiceNum(e.target.value)}
-                      placeholder="ИСК-001"
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3.5 py-2 text-sm font-mono text-[#F2F2F2]"
-                    />
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        readOnly
+                        value={editServiceNum}
+                        className="w-full rounded-[4px] border border-[#C5A059]/35 bg-[#181A1F] px-3.5 py-2 text-sm font-mono font-bold text-[#DFC07A]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditServiceNum(
+                            computeNextBadgeNumber(editDept, profiles, selectedSoldierId)
+                          )
+                        }
+                        title="Пересчитать номер по численности соединения"
+                        className="shrink-0 rounded-[4px] border border-[#C5A059]/30 bg-[#121316] p-2.5 text-[#C5A059] hover:border-[#C5A059]"
+                      >
+                        <RefreshCw className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -787,7 +723,7 @@ export function CommandCenter({
                     </label>
                     <select
                       value={editDept}
-                      onChange={(e) => setEditDept(e.target.value)}
+                      onChange={(e) => handleDeptChange(e.target.value)}
                       className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3.5 py-2 text-sm text-[#F2F2F2]"
                     >
                       {['ИГШ', 'ИСК', 'ИВК', 'ИСпК', 'ИСБ', 'ИСИ', 'ИСО', 'Архив'].map((d) => (
@@ -804,8 +740,7 @@ export function CommandCenter({
                     <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1.5">
                       ШТАТНАЯ ДОЛЖНОСТЬ ({editDept})
                     </label>
-                    <input
-                      list="dept-roles-list"
+                    <select
                       value={editPosition}
                       onChange={(e) => {
                         const val = e.target.value;
@@ -814,32 +749,38 @@ export function CommandCenter({
                           setEditRankId(POSITIONAL_AUTO_TIER[val]);
                         }
                       }}
-                      placeholder="Выберите или введите должность"
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3.5 py-2 text-sm text-[#F2F2F2]"
-                    />
-                    <datalist id="dept-roles-list">
+                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3.5 py-2.5 text-sm text-[#DFC07A]"
+                    >
+                      {!availableRoles.includes(editPosition) && editPosition && (
+                        <option value={editPosition}>{editPosition}</option>
+                      )}
                       {availableRoles.map((role) => (
-                        <option key={role} value={role} />
+                        <option key={role} value={role}>
+                          {role}
+                        </option>
                       ))}
-                    </datalist>
+                    </select>
                   </div>
 
                   <div>
                     <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1.5">
                       ТАКТИЧЕСКАЯ ЕДИНИЦА (35 СЛОТОВ)
                     </label>
-                    <input
-                      list="tactical-slots-list"
+                    <select
                       value={editSquadUnit}
                       onChange={(e) => setEditSquadUnit(e.target.value)}
-                      placeholder="Напр.: П-1, Т-1, И-1, ОСО-1..."
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3.5 py-2 text-sm font-mono text-[#F2F2F2]"
-                    />
-                    <datalist id="tactical-slots-list">
-                      {TACTICAL_SLOT_CODES.map((code) => (
-                        <option key={code} value={code} />
-                      ))}
-                    </datalist>
+                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3.5 py-2.5 text-sm text-[#F2F2F2]"
+                    >
+                      <option value="">[Без тактической единицы / Вне линейного штата]</option>
+                      {filteredSlots.map((slot) => {
+                        const used = slotOccupancy[slot.code] || 0;
+                        return (
+                          <option key={slot.code} value={slot.code}>
+                            {slot.label} [{used}/{slot.cap} чел.]
+                          </option>
+                        );
+                      })}
+                    </select>
                   </div>
                 </div>
 
@@ -1017,9 +958,6 @@ export function CommandCenter({
                 <div className="font-mono text-xs uppercase text-[#C5A059]">
                   МАСТЕР ИМПОРТА ДЕЙСТВУЮЩЕГО СОСТАВА ПО DISCORD ID
                 </div>
-                <p className="text-xs text-[#8E929B]">
-                  При первом входе бойца через Discord OAuth2 его профиль автоматически свяжется с импортированным делом без прохождения анкет.
-                </p>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
@@ -1065,14 +1003,13 @@ export function CommandCenter({
 
                   <div>
                     <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      ЛИЧНЫЙ № / ЖЕТОН
+                      ЛИЧНЫЙ № / ЖЕТОН (АВТОРАСЧЁТ)
                     </label>
                     <input
                       type="text"
+                      readOnly
                       value={importServiceNum}
-                      onChange={(e) => setImportServiceNum(e.target.value)}
-                      placeholder="ИСК-002"
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm font-mono text-[#F2F2F2]"
+                      className="w-full rounded-[4px] border border-[#C5A059]/35 bg-[#181A1F] px-3 py-2 text-sm font-mono font-bold text-[#DFC07A]"
                     />
                   </div>
                 </div>
@@ -1084,7 +1021,13 @@ export function CommandCenter({
                     </label>
                     <select
                       value={importDept}
-                      onChange={(e) => setImportDept(e.target.value)}
+                      onChange={(e) => {
+                        const nextD = e.target.value;
+                        setImportDept(nextD);
+                        setImportServiceNum(computeNextBadgeNumber(nextD, profiles));
+                        const rList = DEPT_ROLES_CATALOG[nextD];
+                        if (rList?.length) setImportPosition(rList[0]);
+                      }}
                       className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
                     >
                       {['ИГШ', 'ИСК', 'ИВК', 'ИСпК', 'ИСБ', 'ИСИ', 'ИСО'].map((d) => (
@@ -1113,12 +1056,17 @@ export function CommandCenter({
                     <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
                       ДОЛЖНОСТЬ
                     </label>
-                    <input
-                      type="text"
+                    <select
                       value={importPosition}
                       onChange={(e) => setImportPosition(e.target.value)}
                       className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
-                    />
+                    >
+                      {(DEPT_ROLES_CATALOG[importDept] || ['Стрелок']).map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
 
