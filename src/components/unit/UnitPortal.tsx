@@ -22,6 +22,7 @@ import { createClient } from '@/lib/supabase/client';
 import { TacticalCard } from '@/components/ui/TacticalCard';
 import { SpecialUnitModules } from '@/components/unit/SpecialUnitModules';
 import { IsiTicketsPanel } from '@/components/unit/IsiTicketsPanel';
+import { TicketChatBox } from '@/components/ui/TicketChatBox';
 
 interface UnitPortalProps {
   profile: Record<string, any>;
@@ -373,6 +374,7 @@ export function UnitPortal({
         report_kind: kindTitle,
         payload,
         status: 'pending',
+        messages: [],
       })
       .select()
       .single();
@@ -380,7 +382,7 @@ export function UnitPortal({
     if (!error && data) {
       setReports((prev) => [data, ...prev]);
       setQualitiesOrReason('');
-      setMsg(kindTitle + ' отправлен командованию ' + selectedUnit + '.');
+      setMsg(kindTitle + ' отправлен командованию ' + selectedUnit + '. В карточке ниже открыт тикет-чат.');
     }
     setBusy(false);
   };
@@ -616,7 +618,9 @@ export function UnitPortal({
                     className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
                   >
                     {unitData.subunits.map((s) => (
-                      <option key={s.title} value={s.title}>{s.title}</option>
+                      <option key={s.title} value={s.title}>
+                        {s.title}
+                      </option>
                     ))}
                   </select>
                 </div>
@@ -644,7 +648,9 @@ export function UnitPortal({
                     className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
                   >
                     {unitData.subunits.map((s) => (
-                      <option key={s.title} value={s.title}>{s.title}</option>
+                      <option key={s.title} value={s.title}>
+                        {s.title}
+                      </option>
                     ))}
                   </select>
                 )}
@@ -726,6 +732,16 @@ export function UnitPortal({
                     ))}
                   </div>
 
+                  <TicketChatBox
+                    table="unit_reports"
+                    recordId={r.id}
+                    initialMessages={r.messages}
+                    isClosed={r.status !== 'pending'}
+                    profile={profile}
+                    roleLabel={isUnitCommander ? `КОМАНДОВАНИЕ ${selectedUnit}` : 'БОЕЦ'}
+                    title={`ТИКЕТ-ЧАТ СОЕДИНЕНИЯ (${selectedUnit})`}
+                  />
+
                   {isUnitCommander && r.status === 'pending' && (
                     <div className="grid grid-cols-2 gap-2 pt-1 font-mono text-[10px]">
                       <button
@@ -780,7 +796,7 @@ export function UnitPortal({
                   type="url"
                   value={newDocUrl}
                   onChange={(e) => setNewDocUrl(e.target.value)}
-                  placeholder="Прямая ссылка (https://docs.google.com/...)"
+                  placeholder="Прямая ссылка (https://google.com...)"
                   className="w-full rounded-[4px] border border-[#C5A059]/35 bg-[#121316] px-3 py-2 text-xs text-[#DFC07A]"
                 />
                 <input
@@ -878,7 +894,11 @@ export function UnitPortal({
                       onClick={() => copyTemplate(tpl, idx)}
                       className="shrink-0 rounded-[4px] border border-[#C5A059]/40 p-1.5 text-[#DFC07A]"
                     >
-                      {copiedIdx === idx ? <Check className="h-3.5 w-3.5 text-[#2ECC71]" /> : <Copy className="h-3.5 w-3.5" />}
+                      {copiedIdx === idx ? (
+                        <Check className="h-3.5 w-3.5 text-[#2ECC71]" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
                     </button>
                   </div>
                 ))}
@@ -902,7 +922,8 @@ export function UnitPortal({
                       className="flex items-center justify-between rounded-[4px] bg-[#121316] px-3 py-2 text-xs"
                     >
                       <span className="text-[#F2F2F2]">
-                        {student?.callsign || 'Курсант'} — <strong className="text-[#DFC07A]">{c.title}</strong>
+                        {student?.callsign || 'Курсант'} —{' '}
+                        <strong className="text-[#DFC07A]">{c.title}</strong>
                       </span>
                       <span className="font-mono text-[10px] text-[#2ECC71]">АСИ-АРХИВ</span>
                     </div>
@@ -918,7 +939,9 @@ export function UnitPortal({
                 КРИТЕРИИ ПЕРВИЧНОГО ОТБОРА КАНДИДАТОВ (ОКО ИСО)
               </div>
               <p>• Возраст от 16 лет; гражданство России / Беларуси; отсутствие в сторонних кланах Harekat 2.</p>
-              <p>• Вербовка проводится на PVE/PVP серверах по 6-этапному регламенту ОКО (запрещено принимать кандидатов, которые сами вышли на связь без рекрутинга).</p>
+              <p>
+                • Вербовка проводится на PVE/PVP серверах по 6-этапному регламенту ОКО (запрещено принимать кандидатов, которые сами вышли на связь без рекрутинга).
+              </p>
             </TacticalCard>
           )}
         </div>
