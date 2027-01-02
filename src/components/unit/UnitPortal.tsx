@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Building2,
   Users,
@@ -17,12 +17,14 @@ import {
   ExternalLink,
   Plus,
   Trash2,
+  Activity,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { TacticalCard } from '@/components/ui/TacticalCard';
 import { SpecialUnitModules } from '@/components/unit/SpecialUnitModules';
 import { IsiTicketsPanel } from '@/components/unit/IsiTicketsPanel';
 import { TicketChatBox } from '@/components/ui/TicketChatBox';
+import { buildUnitLiveStatus } from '@/lib/summaryEngine';
 
 interface UnitPortalProps {
   profile: Record<string, any>;
@@ -74,7 +76,7 @@ const UNIT_DETAILS: Record<string, UnitConfig> = {
       },
     ],
     docs: [
-      { title: 'Табель ОШС Сухопутного корпуса', code: 'ИСК-Т №001', desc: 'Штатная структура 15-го ОМСП, 10-го ОТП и 20-го ОАП.' },
+      { title: 'Табель ОШС Сухопутного корпуса', code: 'ИСК-Т №001', desc: 'Штатная структура 15-го ОМСП, 10-го ОТП и 20-й ОАП.' },
       { title: 'Табель МТО Сухопутного корпуса', code: 'ИСК-Т №002', desc: 'Стандарты обмундирования, вооружения и техники подразделений ИСК.' },
       { title: 'Учебные программы и пособия ИСК', code: '[СЕКРЕТНО]', desc: 'Закрытая методическая база тактики наземного боя для состава ИСК.' },
     ],
@@ -102,7 +104,7 @@ const UNIT_DETAILS: Record<string, UnitConfig> = {
       },
     ],
     docs: [
-      { title: 'Табель ОШС Воздушного корпуса', code: 'ИВК-Т №001', desc: 'Штатная структура 7-го ОИП, 4-го ОВП и 10-го ОВТАП.' },
+      { title: 'Табель ОШС Воздушного корпуса', code: 'ИВК-Т №001', desc: 'Штатная структура 7-го ОИП, 4-го ОВП и 10-й ОВТАП.' },
       { title: 'Табель МТО Воздушного корпуса', code: 'ИВК-Т №002', desc: 'Стандарты лётного снаряжения и авиатехники ИВК.' },
       { title: 'Профильный регламент регулирования (УВД)', code: 'ИВК-Р №001', desc: '11 штатных визуальных сигналов наземного и палубного регулировщика.' },
     ],
@@ -273,6 +275,11 @@ export function UnitPortal({
   const unitMeta = ALL_UNITS.find((u) => u.code === selectedUnit) || ALL_UNITS[1];
   const unitData = UNIT_DETAILS[selectedUnit] || UNIT_DETAILS['ИСК'];
 
+  const liveStatus = useMemo(
+    () => buildUnitLiveStatus(selectedUnit, allProfiles),
+    [selectedUnit, allProfiles]
+  );
+
   const [repKind, setRepKind] = useState<'join' | 'transfer' | 'role'>('join');
   const [targetSubunit, setTargetSubunit] = useState(unitData.subunits[0]?.title || '');
   const [fromSubunit, setFromSubunit] = useState(unitData.subunits[0]?.title || '');
@@ -285,7 +292,8 @@ export function UnitPortal({
 
   const unitMembers = allProfiles.filter(
     (p) =>
-      p.department_code !== 'Архив' &&
+      p.onboarding_status !== 'blacklisted' &&
+      p.onboarding_status !== 'dismissed' &&
       (p.department_code === selectedUnit || p.attached_service === selectedUnit)
   );
 
@@ -419,6 +427,8 @@ export function UnitPortal({
     );
   }
 
+  const fillPct = Math.min(100, Math.round((liveStatus.totalCount / liveStatus.limit) * 100));
+
   return (
     <div className="space-y-5">
       {allowedCodes.length > 1 && (
@@ -440,7 +450,8 @@ export function UnitPortal({
         </div>
       )}
 
-      <TacticalCard className="p-5 sm:p-6">
+      {/* ШАПКА КОНТУРА И ОПЕРАТИВНЫЙ СТАТУС СОЕДИНЕНИЯ */}
+      <TacticalCard className="p-5 sm:p-6 space-y-4">
         <div className="flex items-center justify-between gap-3 border-b border-[#C5A059]/20 pb-4">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[4px] border border-[#C5A059]/40 bg-[#121316]">
@@ -459,12 +470,59 @@ export function UnitPortal({
               </h1>
             </div>
           </div>
-          <span className="hidden sm:inline-block rounded-[4px] border border-[#C5A059]/30 bg-[#121316] px-2.5 py-1 font-mono text-[10px] text-[#DFC07A]">
-            ШТАТ: {unitMembers.length} ЧЕЛ.
+          <span className="shrink-0 rounded-[4px] border border-[#C5A059]/30 bg-[#121316] px-2.5 py-1 font-mono text-[10px] text-[#DFC07A]">
+            ШТАТ: {liveStatus.totalCount}/{liveStatus.limit}
           </span>
         </div>
 
-        <div className="mt-4 grid grid-cols-3 gap-1.5 font-mono text-[10px] sm:text-xs">
+        {/* ЖИВАЯ СВОДКА СОЕДИНЕНИЯ */}
+        <div className="rounded-[4px] border border-[#C5A059]/20 bg-[#121316] p-3.5 space-y-3">
+          <div className="flex items-center justify-between font-mono text-[10px] uppercase">
+            <span className="flex items-center gap-1.5 text-[#C5A059] font-bold">
+              <Activity className="h-3.5 w-3.5" />
+              <span>ОПЕРАТИВНОЕ СОСТОЯНИЕ СОЕДИНЕНИЯ ({selectedUnit})</span>
+            </span>
+            <span className="text-[#8E929B]">
+              УКОМПЛЕКТОВАНО: <strong className="text-[#F2F2F2]">{fillPct}%</strong> • ОФИЦЕРОВ:{' '}
+              <strong className="text-[#DFC07A]">{liveStatus.officersCount}</strong>
+            </span>
+          </div>
+
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+            <div
+              className="h-full bg-imperial-gold-grad transition-all"
+              style={{ width: `${fillPct}%` }}
+            />
+          </div>
+
+          {liveStatus.subunits.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+              {liveStatus.subunits.map((sub) => {
+                const isReady = sub.count > 0;
+                return (
+                  <div
+                    key={sub.name}
+                    className="rounded-[4px] border border-white/10 bg-[#181A1F] p-2.5 flex flex-col justify-between gap-1"
+                  >
+                    <div className="text-[11px] font-bold text-[#F2F2F2] leading-snug">
+                      {sub.name}
+                    </div>
+                    <div className="flex items-center justify-between font-mono text-[10px]">
+                      <span className={isReady ? 'text-[#2ECC71] font-bold' : 'text-[#8E929B]'}>
+                        {sub.status}
+                      </span>
+                      <span className="text-[#DFC07A]">
+                        {sub.count}/{sub.limit} чел.
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-3 gap-1.5 font-mono text-[10px] sm:text-xs">
           <button
             type="button"
             onClick={() => setInnerTab('roster')}
@@ -475,7 +533,7 @@ export function UnitPortal({
             }
           >
             <Users className="h-3.5 w-3.5" />
-            <span>ШТАТ И ОТДЕЛЫ</span>
+            <span>ШТАТ И ЕДИНИЦЫ</span>
           </button>
 
           <button
@@ -514,6 +572,51 @@ export function UnitPortal({
 
       {innerTab === 'roster' && (
         <div className="space-y-4">
+          {/* ТАКТИЧЕСКИЕ ЕДИНИЦЫ СОЕДИНЕНИЯ (ДЛЯ ИСК / ИВК / ИСПК) */}
+          {liveStatus.slots.length > 0 && (
+            <div className="space-y-2.5">
+              <div className="font-mono text-xs uppercase text-[#C5A059]">
+                ТАКТИЧЕСКИЕ ЕДИНИЦЫ И ЭКИПАЖИ ({selectedUnit} • {liveStatus.slots.length} ЕД.)
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {liveStatus.slots.map((sl) => {
+                  const statusColor =
+                    sl.readiness === 'БОЕГОТОВ'
+                      ? 'text-[#2ECC71]'
+                      : sl.readiness === 'НЕПОЛНЫЙ'
+                      ? 'text-[#F39C12]'
+                      : 'text-[#8E929B]';
+
+                  return (
+                    <TacticalCard key={sl.code} className="p-3.5 space-y-1.5">
+                      <div className="flex items-center justify-between font-mono text-[10px]">
+                        <span className={`font-bold ${statusColor}`}>
+                          {sl.readiness} ({sl.members.length}/{sl.cap})
+                        </span>
+                        <span className="text-[#C5A059]">{sl.code}</span>
+                      </div>
+                      <div className="text-xs font-bold text-[#F2F2F2]">{sl.label}</div>
+                      {sl.members.length === 0 ? (
+                        <div className="text-[11px] text-[#8E929B]">Слоты свободны</div>
+                      ) : (
+                        <div className="flex flex-wrap gap-1 pt-0.5">
+                          {sl.members.map((m) => (
+                            <span
+                              key={m.id}
+                              className="rounded-[2px] border border-[#C5A059]/30 bg-[#121316] px-2 py-0.5 font-mono text-[10px] text-[#DFC07A]"
+                            >
+                              {m.callsign || 'Боец'} ({m.position || m.position_title || 'Штат'})
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </TacticalCard>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="space-y-2.5">
             <div className="font-mono text-xs uppercase text-[#C5A059]">
               ВНУТРЕННЯЯ СТРУКТУРА И ДОЛЖНОСТИ ({selectedUnit})
@@ -551,6 +654,7 @@ export function UnitPortal({
                     <div>
                       <div className="text-xs font-bold uppercase text-[#F2F2F2]">
                         {m.callsign || 'Без позывного'}
+                        {m.squad_unit ? ` • [${m.squad_unit}]` : ''}
                       </div>
                       <div className="text-[11px] text-[#8E929B]">
                         {m.position || m.position_title || 'В штате'} • {m.game_fio || '—'}
