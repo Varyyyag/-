@@ -2,67 +2,17 @@
 
 import React, { useState } from 'react';
 import {
-  Scale,
+  ShieldAlert,
   GraduationCap,
   Radio,
-  Lock,
   CheckCircle2,
   XCircle,
+  Lock,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { TacticalCard } from '@/components/ui/TacticalCard';
 import { TicketChatBox } from '@/components/ui/TicketChatBox';
-
-const DU_ARTICLES = [
-  'Ст. 1 — Нарушение субординации и игнор уставных маркеров',
-  'Ст. 2 — Неисполнение или оспаривание приказа',
-  'Ст. 3 — Оскорбление, хамство и нарушение этикета',
-  'Ст. 4 — Превышение должностных полномочий',
-  'Ст. 5 — Попустительство и сокрытие проступков',
-  'Ст. 6 — Нарушение регламента формы одежды (КБО/КПО)',
-  'Ст. 7 — Ношение неуставных знаков отличия и флагов',
-  'Ст. 8 — Самовольное занятие техники без допуска',
-  'Ст. 9 — Шпионаж, диверсии и слив закрытой информации',
-  'Ст. 10 — Нарушение режима секретности',
-  'Ст. 11 — Несанкционированное приглашение посторонних',
-  'Ст. 12 — Скрытое двойное кланство в Harekat 2',
-  'Ст. 13 — Флуд в радиоэфире и нарушение строя',
-  'Ст. 14 — Самовольный выход из игры или операции',
-  'Ст. 15 — Огонь по союзникам (Friendly Fire)',
-  'Ст. 16 — Систематическое уклонение от учений и сборов',
-  'Ст. 17 — Применение читов, макросов и уязвимостей',
-  'Ст. 18 — Нанесение репутационного урона в медиа',
-  'Ст. 19 — Разжигание конфликтов и попытки раскола',
-  'Ст. 20 — Халатность ИСО / ИСИ при отборе и аттестации',
-  'Ст. 21 — Игнорирование сигнала боевой тревоги (БТ)',
-  'Ст. 22 — Предоставление ложных сведений в личном деле',
-  'Ст. 23 — Уклонение от выполнения отработки в срок',
-  'Ст. 24 — Фальсификация доказательств в рапортах и жалобах',
-  'Ст. 25 — Нарушение 24-часового регламента ведения учёта',
-];
-
-const WORKOFF_OPTIONS = [
-  '[Не назначена]',
-  'Дежурство на КПП (2 часа)',
-  'Строевая подготовка (1 час)',
-  'Участие в хоз. работах / обеспечении',
-  'Повторная сдача устава ИСБ',
-];
-
-const VUS_12_CATALOG = [
-  'Пехотное подразделение',
-  'Танковое подразделение',
-  'Артиллерийское подразделение',
-  'Истребительное подразделение',
-  'Вертолетное подразделение',
-  'Транспортное подразделение',
-  'Отдел силовых операций',
-  'Отдел агентурных операций',
-  'Отдел психологических операций',
-  'Отдел военной контрразведки',
-  'Отдел военной полиции',
-  'Отдел пограничной службы',
-];
+import { CommandSummariesPanel } from '@/components/command/CommandSummariesPanel';
 
 interface CommandSecurityTrainingProps {
   terminal: 'asb' | 'asi' | 'alert';
@@ -71,227 +21,235 @@ interface CommandSecurityTrainingProps {
   profiles: Record<string, any>[];
   disciplinaryList: Record<string, any>[];
   complaintsList: Record<string, any>[];
-  activeAlertObj: Record<string, any> | null;
+  alertStatus: Record<string, any> | null;
   isHighCommand: boolean;
   canAccessAsb: boolean;
   canAccessAsi: boolean;
-  busy: boolean;
-  setBusy: (v: boolean) => void;
-  setFeedback: (f: { type: 'ok' | 'err'; text: string } | null) => void;
   refreshAll: () => Promise<void>;
 }
+
+const DU_ARTICLES_25 = [
+  'Ст. 1 — Неподчинение / неисполнение приказа командира',
+  'Ст. 2 — Нарушение субординации и правил обращения к старшим',
+  'Ст. 3 — Оскорбление военнослужащего или унижение чести и достоинства',
+  'Ст. 4 — Превышение должностных или служебных полномочий',
+  'Ст. 5 — Попустительство, укрывательство нарушений или бездействие командира',
+  'Ст. 6 — Нарушение дисциплины строя или опоздание без уважительной причины',
+  'Ст. 7 — Неявка на обязательный военный сбор без рапорта на неактив',
+  'Ст. 8 — Самовольный захват бронетехники или авиации без профильной ВУС',
+  'Ст. 9 — Нарушение режима радиотишины и стандартов радиообмена',
+  'Ст. 10 — Разглашение государственной или служебной тайны (вкл. ИСпК / ОВК)',
+  'Ст. 11 — Нарушение правил ношения табельного обмундирования (КБО)',
+  'Ст. 12 — Неуставной внешний вид игрового персонажа',
+  'Ст. 13 — Самовольное оставление позиции или выход с операции без доклада',
+  'Ст. 14 — Открытие огня без приказа / дружественный огонь по халатности',
+  'Ст. 15 — Нарушение правил эксплуатации и сбережения военной техники',
+  'Ст. 16 — Дезинформация командования или искажение рапорта/доклада',
+  'Ст. 17 — Провокация конфликтов внутри Объединения или с союзниками',
+  'Ст. 18 — Халатное отношение к службе / нанесение репутационного ущерба',
+  'Ст. 19 — Несанкционированные контакты с запрещёнными организациями (ИНО/ИТО)',
+  'Ст. 20 — Халатность при аттестации ИСИ или приёме в обход критериев ОКО',
+  'Ст. 21 — Двойное кланство (членство в стороннем отряде Harekat 2)',
+  'Ст. 22 — Несдача отчёта или просрочка регистрации данных в АСУ/АСБ/АСИ (>24 ч)',
+  'Ст. 23 — Просрочка установленного 7-суточного срока дисциплинарной отработки',
+  'Ст. 24 — Фальсификация доказательств или служебный подлог',
+  'Ст. 25 — Систематическое нарушение уставного порядка Объединения',
+];
 
 export function CommandSecurityTraining({
   terminal,
   activeActor,
-  activeRoster,
+  activeRoster = [],
   profiles,
   disciplinaryList,
   complaintsList,
-  activeAlertObj,
+  alertStatus,
   isHighCommand,
   canAccessAsb,
   canAccessAsi,
-  busy,
-  setBusy,
-  setFeedback,
   refreshAll,
 }: CommandSecurityTrainingProps) {
-  const roster = activeRoster || profiles;
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  const [asbSubTab, setAsbSubTab] = useState<'issue' | 'cases' | 'complaints'>('issue');
-  const [asiSubTab, setAsiSubTab] = useState<'exam' | 'drill'>('exam');
+  // Поля АСБ
+  const [discTargetId, setDiscTargetId] = useState('');
+  const [discType, setDiscType] = useState<'warning' | 'reprimand'>('warning');
+  const [discArticle, setDiscArticle] = useState(DU_ARTICLES_25[0]);
+  const [discWorkoffType, setDiscWorkoffType] = useState('Патрулирование / строевой наряд');
+  const [discReason, setDiscReason] = useState('');
+  const [resolutionNotes, setResolutionNotes] = useState<Record<string, string>>({});
 
-  const [asbTargetId, setAsbTargetId] = useState<string>(roster[0]?.id || '');
-  const [asbArticle, setAsbArticle] = useState(DU_ARTICLES[0]);
-  const [asbPenalty, setAsbPenalty] = useState<'warning' | 'reprimand' | 'demote'>('warning');
-  const [asbWorkoff, setAsbWorkoff] = useState(WORKOFF_OPTIONS[0]);
-  const [asbNarrative, setAsbNarrative] = useState('');
-  const [complaintNotes, setComplaintNotes] = useState<Record<string, string>>({});
+  // Поля АСИ
+  const [examTargetId, setExamTargetId] = useState('');
+  const [examProgram, setExamProgram] = useState<'КМБ' | 'КПС' | 'КУС'>('КМБ');
+  const [examScore, setExamScore] = useState('90');
+  const [examVus, setExamVus] = useState('Пехотное подразделение');
+  const [examPassed, setExamPassed] = useState(true);
 
-  const [asiCadetId, setAsiCadetId] = useState<string>(roster[0]?.id || '');
-  const [asiProgram, setAsiProgram] = useState<'КМБ' | 'КПС' | 'КУС'>('КМБ');
-  const [asiTheoryScore, setAsiTheoryScore] = useState<number>(90);
-  const [asiPracticeOk, setAsiPracticeOk] = useState<boolean>(true);
-  const [asiAssignedVus, setAsiAssignedVus] = useState<string>(VUS_12_CATALOG[0]);
-  const [asiVerdict, setAsiVerdict] = useState<'ЗАЧТЕНО' | 'ПЕРЕСДАЧА' | 'ОТЧИСЛЕН'>('ЗАЧТЕНО');
+  const [oolTopic, setOolTopic] = useState('');
+  const [oolForces, setOolForces] = useState('15-й ОМСП «Петроград» (ИСК)');
+  const [oolGrade, setOolGrade] = useState('ОТЛИЧНО');
+  const [oolNotes, setOolNotes] = useState('');
 
-  const [drillTopic, setDrillTopic] = useState('');
-  const [drillForces, setDrillForces] = useState('15-й ОМСП «Петроград»');
-  const [drillRating, setDrillRating] = useState('ОТЛИЧНО');
-  const [drillNotes, setDrillNotes] = useState('');
-
+  // Поля тревоги
   const [alertLevel, setAlertLevel] = useState(
-    activeAlertObj?.alert_level || activeAlertObj?.status || 'ПОВСЕДНЕВНЫЙ'
+    alertStatus?.alert_mode || alertStatus?.alert_level || 'ПОВСЕДНЕВНЫЙ'
   );
-  const [alertMessage, setAlertMessage] = useState(activeAlertObj?.message || '');
+  const [alertMessage, setAlertMessage] = useState(alertStatus?.message || '');
 
-  const handleIssuePenalty = async (e: React.FormEvent) => {
+  const rosterForSelect = activeRoster.length > 0 ? activeRoster : profiles;
+
+  const handleIssueDisciplinary = async (e: React.FormEvent) => {
     e.preventDefault();
-    const target = roster.find((p) => p.id === asbTargetId);
-    if (!target) return;
+    if (!discTargetId || !discReason.trim()) return;
     setBusy(true);
     setFeedback(null);
     const supabase = createClient();
 
-    const penaltyLabel =
-      asbPenalty === 'warning'
-        ? 'Предупреждение'
-        : asbPenalty === 'reprimand'
-        ? 'Официальный выговор'
-        : 'Понижение в воинском звании';
+    const target = profiles.find((p) => p.id === discTargetId);
+    const deadlineIso = new Date(Date.now() + 7 * 86400000).toISOString();
+    const titleStr = `${discType === 'reprimand' ? 'Выговор' : 'Предупреждение'} (${discArticle.split('—')[0].trim()})`;
 
     const { error } = await supabase.from('disciplinary_records').insert({
-      profile_id: target.id,
-      record_type: asbPenalty === 'demote' ? 'reprimand' : asbPenalty,
-      title: `${penaltyLabel} (${asbArticle.split('—')[0].trim()})`,
-      description: `${asbArticle}. ${asbNarrative.trim()}${
-        asbWorkoff !== '[Не назначена]' ? ` | Отработка (7 сут.): ${asbWorkoff}` : ''
-      }`,
+      profile_id: discTargetId,
+      record_type: discType,
+      title: titleStr,
+      description: `${discArticle}. Фабула: ${discReason.trim()}. Вид отработки: ${discWorkoffType}.`,
       issued_by: activeActor.id,
       is_active: true,
     });
 
     if (error) {
-      setFeedback({ type: 'err', text: error.message });
-      setBusy(false);
-      return;
-    }
+      setFeedback({ type: 'err', text: `Ошибка АСБ: ${error.message}` });
+    } else {
+      await supabase
+        .from('profiles')
+        .update({ workoff_deadline: deadlineIso })
+        .eq('id', discTargetId);
 
-    const profPatch: Record<string, any> = {};
-    if (asbPenalty === 'warning') {
-      profPatch.warns_count = Number(target.warns_count ?? 0) + 1;
-    } else if (asbPenalty === 'reprimand') {
-      profPatch.rebukes_count = Number(target.rebukes_count ?? 0) + 1;
-      if (asbWorkoff !== '[Не назначена]') {
-        profPatch.workoff_deadline = new Date(Date.now() + 7 * 86400000).toISOString();
-      }
-    } else if (asbPenalty === 'demote') {
-      const curR = Number(target.rank_id ?? 1);
-      if (curR > 1) profPatch.rank_id = curR - 1;
+      setDiscReason('');
+      setFeedback({
+        type: 'ok',
+        text: `Постановление ОВП зарегистрировано (${
+          target?.department_code === 'ИСпК' ? '[ЗАКРЫТЫЙ КОНТУР]' : target?.callsign || 'Боец'
+        }). Срок отработки: +7 суток.`,
+      });
+      await refreshAll();
     }
-
-    if (Object.keys(profPatch).length > 0) {
-      await supabase.from('profiles').update(profPatch).eq('id', target.id);
-    }
-
-    setFeedback({
-      type: 'ok',
-      text: `Постановление ИСБ в отношении (${target.callsign}) зарегистрировано.`,
-    });
-    setAsbNarrative('');
-    await refreshAll();
     setBusy(false);
   };
 
-  const handleClosePenalty = async (rec: Record<string, any>, newLabel: string) => {
+  const handleClearDisciplinary = async (recId: string) => {
     setBusy(true);
     const supabase = createClient();
-    await supabase
-      .from('disciplinary_records')
-      .update({ is_active: false, title: `${rec.title} [${newLabel}]` })
-      .eq('id', rec.id);
-    setFeedback({ type: 'ok', text: `Статус взыскания изменён на «${newLabel}».` });
+    await supabase.from('disciplinary_records').update({ is_active: false }).eq('id', recId);
+    setFeedback({ type: 'ok', text: 'Взыскание снято / отработано и переведено в архив АСБ.' });
     await refreshAll();
     setBusy(false);
   };
 
-  const handleResolveComplaint = async (
-    c: Record<string, any>,
-    verdictStatus: 'approved' | 'rejected'
+  const handleCloseComplaint = async (
+    compId: string,
+    decision: 'approved' | 'rejected'
   ) => {
     setBusy(true);
     const supabase = createClient();
     const note =
-      (complaintNotes[c.id] || '').trim() ||
-      (verdictStatus === 'approved' ? 'Удовлетворено ИСБ' : 'Отклонено ИСБ');
+      resolutionNotes[compId]?.trim() ||
+      (decision === 'approved'
+        ? 'Апелляция / жалоба удовлетворена решением ИСБ.'
+        : 'В удовлетворении жалобы / апелляции отказано.');
 
     await supabase
       .from('isb_complaints')
       .update({
-        status: verdictStatus,
+        status: decision,
         resolution_note: note,
       })
-      .eq('id', c.id);
+      .eq('id', compId);
 
     setFeedback({
       type: 'ok',
-      text:
-        verdictStatus === 'approved'
-          ? 'Заявление/апелляция ИСБ удовлетворены, тикет закрыт.'
-          : 'Заявление/апелляция ИСБ отклонены, тикет закрыт.',
+      text: `Дело ИСБ закрыто с вердиктом: ${decision === 'approved' ? 'УДОВЛЕТВОРЕНО' : 'ОТКЛОНЕНО'}.`,
     });
     await refreshAll();
     setBusy(false);
   };
 
-  const handleProcessExam = async (e: React.FormEvent) => {
+  const handleRecordExam = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cadet = roster.find((p) => p.id === asiCadetId);
-    if (!cadet) return;
+    if (!examTargetId) return;
     setBusy(true);
     setFeedback(null);
+    const supabase = createClient();
 
-    const minTheory = asiProgram === 'КУС' ? 90 : 80;
-    if (asiVerdict === 'ЗАЧТЕНО' && (asiTheoryScore < minTheory || !asiPracticeOk)) {
+    const target = profiles.find((p) => p.id === examTargetId);
+
+    if (!examPassed) {
       setFeedback({
-        type: 'err',
-        text: `Нарушение порога ИСИ: для программы ${asiProgram} требуется теория ≥${minTheory}% и зачёт практики.`,
+        type: 'ok',
+        text: `Протокол АСИ: ${target?.callsign || 'Курсант'} направлен на пересдачу (${examProgram}, теория ${examScore}%).`,
       });
       setBusy(false);
       return;
     }
 
-    const supabase = createClient();
-    if (asiVerdict === 'ЗАЧТЕНО') {
-      await supabase.from('soldier_certificates').insert({
-        profile_id: cadet.id,
-        title: `Сертификат ${asiProgram} (${asiTheoryScore}%) — ${asiAssignedVus}`,
-        issued_by: activeActor.id,
-      });
+    const certTitle = `Сертификат ${examProgram} (${examScore}%) — ${examVus}`;
+    const { error } = await supabase.from('soldier_certificates').insert({
+      profile_id: examTargetId,
+      title: certTitle,
+      issued_by: activeActor.id,
+    });
 
-      const curVus: string[] = Array.isArray(cadet.vus_list) ? cadet.vus_list : [];
-      const updatedVus =
-        asiAssignedVus && !curVus.includes(asiAssignedVus)
-          ? [...curVus, asiAssignedVus]
-          : curVus;
+    if (error) {
+      setFeedback({ type: 'err', text: `Ошибка АСИ: ${error.message}` });
+    } else {
+      const currentVus: string[] = Array.isArray(target?.vus_list) ? target.vus_list : [];
+      const nextVus = Array.from(new Set([...currentVus, examVus]));
+      const profUpdates: Record<string, any> = { vus_list: nextVus };
 
-      const patch: Record<string, any> = { vus_list: updatedVus };
-      if (asiProgram === 'КМБ' && Number(cadet.rank_id ?? 0) < 1) {
-        patch.rank_id = 1;
-        patch.onboarding_status = 'active_duty';
+      if (examProgram === 'КМБ' && Number(target?.rank_id ?? 0) === 0) {
+        profUpdates.rank_id = 1;
+        profUpdates.onboarding_status = 'active_duty';
       }
-      await supabase.from('profiles').update(patch).eq('id', cadet.id);
+
+      await supabase.from('profiles').update(profUpdates).eq('id', examTargetId);
+
+      setFeedback({
+        type: 'ok',
+        text: `Экзамен ${examProgram} ЗАЧТЁН! Сертификат и ВУС «${examVus}» внесены в личное дело.`,
+      });
+      await refreshAll();
     }
-
-    setFeedback({
-      type: 'ok',
-      text: `Протокол ИСИ (${asiProgram} • ${cadet.callsign}): ${asiVerdict}.`,
-    });
-    await refreshAll();
     setBusy(false);
   };
 
-  const handlePublishDrill = async (e: React.FormEvent) => {
+  const handleRecordOols = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!drillTopic.trim()) return;
+    if (!oolTopic.trim()) return;
     setBusy(true);
     const supabase = createClient();
-    await supabase.from('audit_logs').insert({
-      actor_id: activeActor.id,
-      action_type: 'ASI_OOLS_DRILL',
-      details: `Учение ООЛС (${drillForces}): ${drillTopic} — Оценка: ${drillRating}. ${drillNotes}`,
+
+    await supabase.from('training_sessions').insert({
+      topic: oolTopic.trim(),
+      forces: oolForces.trim(),
+      grade: oolGrade,
+      notes: oolNotes.trim() || null,
+      instructor_id: activeActor.id,
     });
-    setFeedback({ type: 'ok', text: 'Отчёт ООЛС о полевой подготовке зафиксирован.' });
-    setDrillTopic('');
-    setDrillNotes('');
+
+    setOolTopic('');
+    setOolNotes('');
+    setFeedback({ type: 'ok', text: 'Отчёт полевой подготовки ООЛС зарегистрирован в АСИ.' });
     setBusy(false);
   };
 
-  const handleSaveAlert = async (e: React.FormEvent) => {
+  const handleUpdateAlert = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     const supabase = createClient();
+
     const { data: existing } = await supabase
       .from('public_alert_status')
       .select('id')
@@ -299,464 +257,482 @@ export function CommandSecurityTraining({
       .maybeSingle();
 
     const payload = {
+      alert_mode: alertLevel,
       alert_level: alertLevel,
       message: alertMessage.trim() || null,
       updated_at: new Date().toISOString(),
     };
 
-    const { error } = existing?.id
-      ? await supabase.from('public_alert_status').update(payload).eq('id', existing.id)
-      : await supabase.from('public_alert_status').insert(payload);
-
-    if (error) {
-      setFeedback({ type: 'err', text: error.message });
+    if (existing?.id) {
+      await supabase.from('public_alert_status').update(payload).eq('id', existing.id);
     } else {
-      setFeedback({ type: 'ok', text: `Сигнал боевой готовности «${alertLevel}» активирован.` });
+      await supabase.from('public_alert_status').insert(payload);
     }
+
+    setFeedback({ type: 'ok', text: `Режим боевой готовности 8-го ОТО переключён: ${alertLevel}.` });
+    await refreshAll();
     setBusy(false);
   };
 
-  if (terminal === 'asb' && canAccessAsb) {
-    return (
-      <div className="space-y-4">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 font-mono text-[10px]">
-          {[
-            { id: 'issue', label: 'ПОСТАНОВЛЕНИЕ ОВП/ОВК' },
-            { id: 'cases', label: `ДЕЛА И ОТРАБОТКИ (${disciplinaryList.length})` },
-            { id: 'complaints', label: `ЖАЛОБЫ И АПЕЛЛЯЦИИ (${complaintsList.length})` },
-          ].map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setAsbSubTab(t.id as any)}
-              className={`shrink-0 rounded-[4px] border px-3 py-2 uppercase ${
-                asbSubTab === t.id
-                  ? 'border-[#C5A059] bg-[#C5A059]/15 text-[#DFC07A] font-bold'
-                  : 'border-white/10 bg-[#181A1F] text-[#8E929B]'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+  return (
+    <div className="space-y-4">
+      {feedback && (
+        <div
+          className={`rounded-[4px] border p-3 font-mono text-xs ${
+            feedback.type === 'ok'
+              ? 'border-[#2ECC71]/40 bg-[#2ECC71]/10 text-[#2ECC71]'
+              : 'border-[#E74C3C]/40 bg-[#E74C3C]/10 text-[#E74C3C]'
+          }`}
+        >
+          {feedback.text}
         </div>
+      )}
 
-        {asbSubTab === 'issue' && (
-          <TacticalCard className="p-5 sm:p-6">
-            <form onSubmit={handleIssuePenalty} className="space-y-3.5">
-              <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase text-[#E74C3C]">
-                <Scale className="h-4 w-4" />
-                <span>Постановление ИСБ по Табелю проступков (ИГШ-ДУ №001)</span>
+      {/* ==================== ТЕРМИНАЛ [АСБ] ИСБ ==================== */}
+      {terminal === 'asb' && canAccessAsb && (
+        <div className="space-y-4">
+          <TacticalCard className="p-5 space-y-4">
+            <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase text-[#C5A059]">
+              <ShieldAlert className="h-4 w-4" />
+              <span>АСБ // ВЫНЕСЕНИЕ ПОСТАНОВЛЕНИЯ ОВП (25 СТАТЕЙ ДУ)</span>
+            </div>
+
+            <form onSubmit={handleIssueDisciplinary} className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-mono text-[10px] text-[#8E929B] mb-1">
+                    ВОЕННОСЛУЖАЩИЙ *
+                  </label>
+                  <select
+                    required
+                    value={discTargetId}
+                    onChange={(e) => setDiscTargetId(e.target.value)}
+                    className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
+                  >
+                    <option value="">— Выберите из строя —</option>
+                    {rosterForSelect.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.department_code === 'ИСпК' && !isHighCommand
+                          ? '[ЗАКРЫТЫЙ КОНТУР]'
+                          : `${p.callsign || 'Боец'} (${p.department_code || '—'})`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-mono text-[10px] text-[#8E929B] mb-1">
+                    МЕРА ВОЗДЕЙСТВИЯ *
+                  </label>
+                  <select
+                    value={discType}
+                    onChange={(e) => setDiscType(e.target.value as 'warning' | 'reprimand')}
+                    className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#E74C3C]"
+                  >
+                    <option value="warning">Предупреждение (до 3-х)</option>
+                    <option value="reprimand">Выговор (+7 сут. отработки, до 2-х)</option>
+                  </select>
+                </div>
               </div>
 
-              <select
-                value={asbTargetId}
-                onChange={(e) => setAsbTargetId(e.target.value)}
-                className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2.5 text-sm text-[#F2F2F2]"
-              >
-                {roster.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.department_code === 'ИСпК' && !isHighCommand
-                      ? '[ЗАКРЫТЫЙ КОНТУР // ИСПК]'
-                      : `${p.callsign || 'Боец'} (${p.department_code || '—'})`}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={asbArticle}
-                onChange={(e) => setAsbArticle(e.target.value)}
-                className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2.5 text-sm text-[#DFC07A]"
-              >
-                {DU_ARTICLES.map((art) => (
-                  <option key={art} value={art}>
-                    {art}
-                  </option>
-                ))}
-              </select>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-mono text-[10px] text-[#8E929B] mb-1">
+                  СТАТЬЯ ТАБЕЛЯ ПРОСТУПКОВ (ИГШ-ДУ №001) *
+                </label>
                 <select
-                  value={asbPenalty}
-                  onChange={(e) => setAsbPenalty(e.target.value as any)}
-                  className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
+                  value={discArticle}
+                  onChange={(e) => setDiscArticle(e.target.value)}
+                  className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#DFC07A]"
                 >
-                  <option value="warning">Предупреждение (срок 14 сут.)</option>
-                  <option value="reprimand">Официальный выговор (отработка 7 сут.)</option>
-                  <option value="demote">Понижение в воинском звании (-1)</option>
-                </select>
-
-                <select
-                  value={asbWorkoff}
-                  onChange={(e) => setAsbWorkoff(e.target.value)}
-                  className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                >
-                  {WORKOFF_OPTIONS.map((w) => (
-                    <option key={w} value={w}>
-                      {w}
+                  {DU_ARTICLES_25.map((art) => (
+                    <option key={art} value={art}>
+                      {art}
                     </option>
                   ))}
                 </select>
               </div>
 
-              <textarea
-                rows={3}
-                required
-                value={asbNarrative}
-                onChange={(e) => setAsbNarrative(e.target.value)}
-                placeholder="Фабула нарушения и ссылки на доказательства..."
-                className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] p-3 text-sm text-[#F2F2F2]"
-              />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-mono text-[10px] text-[#8E929B] mb-1">
+                    ВИД ОТРАБОТКИ *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={discWorkoffType}
+                    onChange={(e) => setDiscWorkoffType(e.target.value)}
+                    className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[10px] text-[#8E929B] mb-1">
+                    ФАБУЛА НАРУШЕНИЯ *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={discReason}
+                    onChange={(e) => setDiscReason(e.target.value)}
+                    placeholder="Краткое описание проступка и доказательств..."
+                    className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
+                  />
+                </div>
+              </div>
 
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full rounded-[4px] bg-[#E74C3C] py-3 font-mono text-xs font-bold uppercase text-[#F2F2F2]"
+                className="w-full rounded-[4px] bg-[#E74C3C] py-2.5 font-mono text-xs font-bold uppercase text-[#121316]"
               >
-                ВЫНЕСТИ ПОСТАНОВЛЕНИЕ ОВП / ОВК
+                УТВЕРДИТЬ ПОСТАНОВЛЕНИЕ АСБ
               </button>
             </form>
           </TacticalCard>
-        )}
 
-        {asbSubTab === 'cases' && (
-          <div className="space-y-2.5">
-            {disciplinaryList.map((rec) => (
-              <TacticalCard key={rec.id} className="p-4 space-y-2">
-                <div className="flex items-center justify-between font-mono text-[10px]">
-                  <span className="text-[#C5A059] font-bold">
-                    {rec.profiles?.department_code === 'ИСпК' && !isHighCommand ? (
-                      <span className="inline-flex items-center gap-1">
-                        <Lock className="h-3 w-3" /> [ЗАКРЫТЫЙ КОНТУР]
-                      </span>
-                    ) : (
-                      `${rec.profiles?.callsign || 'Боец'} (${rec.profiles?.department_code || '—'})`
-                    )}
-                  </span>
-                  <span className={rec.is_active !== false ? 'text-[#E74C3C]' : 'text-[#2ECC71]'}>
-                    {rec.is_active !== false ? 'АКТИВНО' : 'ПОГАШЕНО'}
-                  </span>
-                </div>
-                <div className="text-xs font-bold text-[#F2F2F2]">{rec.title}</div>
-                {rec.description && <div className="text-xs text-[#8E929B]">{rec.description}</div>}
-                {rec.is_active !== false && (
-                  <div className="flex gap-2 pt-1">
+          {/* АКТИВНЫЕ ВЗЫСКАНИЯ */}
+          <TacticalCard className="p-5 space-y-2.5">
+            <div className="font-mono text-xs font-bold uppercase text-[#C5A059]">
+              АКТИВНЫЕ ВЗЫСКАНИЯ ({disciplinaryList.filter((d) => d.is_active !== false).length})
+            </div>
+            {disciplinaryList.filter((d) => d.is_active !== false).length === 0 ? (
+              <p className="text-xs text-[#8E929B]">Активных взысканий в реестре АСБ нет.</p>
+            ) : (
+              disciplinaryList
+                .filter((d) => d.is_active !== false)
+                .map((d) => (
+                  <div
+                    key={d.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-white/10 bg-[#121316] p-3 text-xs"
+                  >
+                    <div>
+                      <div className="font-bold text-[#E74C3C]">
+                        {d.profiles?.department_code === 'ИСпК' && !isHighCommand
+                          ? '[ЗАКРЫТЫЙ КОНТУР]'
+                          : d.profiles?.callsign || 'Боец'}{' '}
+                        — {d.title}
+                      </div>
+                      <div className="text-[#8E929B] mt-0.5">{d.description}</div>
+                    </div>
                     <button
                       type="button"
-                      disabled={busy}
-                      onClick={() => handleClosePenalty(rec, 'ОТРАБОТАНО')}
-                      className="rounded-[4px] bg-[#2ECC71]/20 border border-[#2ECC71]/40 px-3 py-1 font-mono text-[10px] text-[#2ECC71]"
+                      onClick={() => handleClearDisciplinary(d.id)}
+                      className="rounded-[4px] border border-[#2ECC71]/40 px-2.5 py-1 font-mono text-[10px] text-[#2ECC71] hover:bg-[#2ECC71]/15"
                     >
-                      ОТМЕТИТЬ ОТРАБОТКУ
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => handleClosePenalty(rec, 'ОТМЕНЕНО')}
-                      className="rounded-[4px] bg-white/5 border border-white/15 px-3 py-1 font-mono text-[10px] text-[#8E929B]"
-                    >
-                      ОТМЕНИТЬ
+                      СНЯТЬ / ОТРАБОТАНО
                     </button>
                   </div>
-                )}
-              </TacticalCard>
-            ))}
-          </div>
-        )}
+                ))
+            )}
+          </TacticalCard>
 
-        {asbSubTab === 'complaints' && (
-          <div className="space-y-3">
+          {/* ЖАЛОБЫ И АПЕЛЛЯЦИИ ИСБ С ТИКЕТ-ЧАТОМ */}
+          <TacticalCard className="p-5 space-y-3">
+            <div className="font-mono text-xs font-bold uppercase text-[#C5A059]">
+              ЖАЛОБЫ И АПЕЛЛЯЦИИ В ИСБ ({complaintsList.length})
+            </div>
             {complaintsList.length === 0 ? (
-              <TacticalCard className="p-6 text-center font-mono text-xs text-[#8E929B]">
-                ПОСТУПИВШИХ ЖАЛОБ И АПЕЛЛЯЦИЙ НЕТ
-              </TacticalCard>
+              <p className="text-xs text-[#8E929B]">Поданных жалоб и апелляций нет.</p>
             ) : (
               complaintsList.map((c) => {
-                const isOpen = c.status === 'pending' || c.status === 'open';
+                const isClosed = c.status === 'approved' || c.status === 'rejected';
                 return (
-                  <TacticalCard key={c.id} className="p-4 space-y-2.5">
-                    <div className="flex items-center justify-between font-mono text-[10px] text-[#F39C12] uppercase">
-                      <span>
-                        {c.complaint_type === 'appeal' ? 'АПЕЛЛЯЦИЯ (48 Ч)' : 'ЖАЛОБА В ИСБ'} •{' '}
-                        {c.du_article || ''}
+                  <div
+                    key={c.id}
+                    className="rounded-[4px] border border-white/10 bg-[#121316] p-3.5 text-xs space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-[#DFC07A]">{c.subject}</span>
+                      <span
+                        className={`font-mono text-[10px] uppercase ${
+                          c.status === 'approved'
+                            ? 'text-[#2ECC71]'
+                            : c.status === 'rejected'
+                            ? 'text-[#E74C3C]'
+                            : 'text-[#F39C12]'
+                        }`}
+                      >
+                        {c.status === 'approved'
+                          ? 'УДОВЛЕТВОРЕНО'
+                          : c.status === 'rejected'
+                          ? 'ОТКЛОНЕНО'
+                          : 'НА РАССМОТРЕНИИ (48 Ч)'}
                       </span>
-                      <span className="text-[#8E929B]">{c.status}</span>
                     </div>
-                    <p className="text-xs text-[#F2F2F2]">{c.description}</p>
-                    {c.evidence_url && (
-                      <div className="font-mono text-[10px] text-[#C5A059] break-all">
-                        Доказательства: {c.evidence_url}
-                      </div>
-                    )}
+
+                    <p className="text-[#8E929B]">{c.details}</p>
 
                     <TicketChatBox
                       table="isb_complaints"
                       recordId={c.id}
                       initialMessages={c.messages}
-                      isClosed={!isOpen}
+                      isClosed={isClosed}
                       profile={activeActor}
                       roleLabel="ИНСПЕКТОР ИСБ"
-                      title="ТИКЕТ-ЧАТ ИСБ (ПРОВЕРКА / ОПРОС)"
+                      title="ТИКЕТ-ЧАТ РАЗБИРАТЕЛЬСТВА ИСБ"
                     />
 
-                    {isOpen && (
-                      <div className="space-y-2 pt-1 border-t border-white/10">
+                    {!isClosed && (
+                      <div className="space-y-2 pt-2 border-t border-white/10">
                         <input
                           type="text"
-                          value={complaintNotes[c.id] || ''}
+                          value={resolutionNotes[c.id] || ''}
                           onChange={(e) =>
-                            setComplaintNotes((prev) => ({ ...prev, [c.id]: e.target.value }))
+                            setResolutionNotes((prev) => ({
+                              ...prev,
+                              [c.id]: e.target.value,
+                            }))
                           }
-                          placeholder="Резолюция инспектора ИСБ (причина решения)..."
-                          className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-1.5 text-xs text-[#F2F2F2]"
+                          placeholder="Итоговая резолюция ИСБ по делу..."
+                          className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#181A1F] px-3 py-1.5 text-xs text-[#F2F2F2]"
                         />
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-2 gap-2 font-mono text-[10px]">
                           <button
                             type="button"
                             disabled={busy}
-                            onClick={() => handleResolveComplaint(c, 'approved')}
-                            className="flex items-center justify-center gap-1 rounded-[4px] bg-[#2ECC71] py-1.5 font-mono text-[10px] font-bold uppercase text-[#121316]"
+                            onClick={() => handleCloseComplaint(c.id, 'approved')}
+                            className="flex items-center justify-center gap-1 rounded-[4px] bg-[#2ECC71] py-2 font-bold uppercase text-[#121316]"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
-                            УДОВЛЕТВОРИТЬ
+                            <span>УДОВЛЕТВОРИТЬ И ЗАКРЫТЬ</span>
                           </button>
                           <button
                             type="button"
                             disabled={busy}
-                            onClick={() => handleResolveComplaint(c, 'rejected')}
-                            className="flex items-center justify-center gap-1 rounded-[4px] border border-[#E74C3C]/50 py-1.5 font-mono text-[10px] font-bold uppercase text-[#E74C3C]"
+                            onClick={() => handleCloseComplaint(c.id, 'rejected')}
+                            className="flex items-center justify-center gap-1 rounded-[4px] border border-[#E74C3C] py-2 font-bold uppercase text-[#E74C3C]"
                           >
                             <XCircle className="h-3.5 w-3.5" />
-                            ОТКЛОНИТЬ
+                            <span>ОТКЛОНИТЬ И ЗАКРЫТЬ</span>
                           </button>
                         </div>
                       </div>
                     )}
-                  </TacticalCard>
+                  </div>
                 );
               })
             )}
-          </div>
-        )}
-      </div>
-    );
-  }
+          </TacticalCard>
 
-  if (terminal === 'asi' && canAccessAsi) {
-    return (
-      <div className="space-y-4">
-        <div className="flex items-center gap-1.5 font-mono text-[10px]">
-          <button
-            type="button"
-            onClick={() => setAsiSubTab('exam')}
-            className={`rounded-[4px] border px-3 py-2 uppercase ${
-              asiSubTab === 'exam'
-                ? 'border-[#C5A059] bg-[#C5A059]/15 text-[#DFC07A] font-bold'
-                : 'border-white/10 bg-[#181A1F] text-[#8E929B]'
-            }`}
-          >
-            ПРИЁМ ЭКЗАМЕНОВ (КМБ / КПС / КУС)
-          </button>
-          <button
-            type="button"
-            onClick={() => setAsiSubTab('drill')}
-            className={`rounded-[4px] border px-3 py-2 uppercase ${
-              asiSubTab === 'drill'
-                ? 'border-[#C5A059] bg-[#C5A059]/15 text-[#DFC07A] font-bold'
-                : 'border-white/10 bg-[#181A1F] text-[#8E929B]'
-            }`}
-          >
-            ЖУРНАЛ УЧЕНИЙ ООЛС
-          </button>
+          {/* СВОДКА АСБ И ЗАКРЫТЫЙ УЧЁТ ОВК */}
+          <CommandSummariesPanel
+            mode="asb"
+            activeActor={activeActor}
+            activeRoster={rosterForSelect}
+            disciplinaryList={disciplinaryList}
+            complaintsList={complaintsList}
+          />
         </div>
+      )}
 
-        {asiSubTab === 'exam' && (
-          <TacticalCard className="p-5 sm:p-6">
-            <form onSubmit={handleProcessExam} className="space-y-3.5">
-              <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase text-[#C5A059]">
-                <GraduationCap className="h-4 w-4" />
-                <span>Аттестационный протокол ООКС ИСИ</span>
+      {/* ==================== ТЕРМИНАЛ [АСИ] ИСИ ==================== */}
+      {terminal === 'asi' && canAccessAsi && (
+        <div className="space-y-4">
+          <TacticalCard className="p-5 space-y-4">
+            <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase text-[#C5A059]">
+              <GraduationCap className="h-4 w-4" />
+              <span>АСИ // ПРОТОКОЛ ЭКЗАМЕНА ООКС (КМБ / КПС / КУС)</span>
+            </div>
+
+            <form onSubmit={handleRecordExam} className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-mono text-[10px] text-[#8E929B] mb-1">
+                    АТТЕСТУЕМЫЙ КУРСАНТ *
+                  </label>
+                  <select
+                    required
+                    value={examTargetId}
+                    onChange={(e) => setExamTargetId(e.target.value)}
+                    className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
+                  >
+                    <option value="">— Выберите курсанта —</option>
+                    {profiles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.callsign || p.discord_username || 'Кандидат'} (ранг {p.rank_id ?? 0})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-mono text-[10px] text-[#8E929B] mb-1">
+                    ПРОГРАММА ОБУЧЕНИЯ *
+                  </label>
+                  <select
+                    value={examProgram}
+                    onChange={(e) => setExamProgram(e.target.value as 'КМБ' | 'КПС' | 'КУС')}
+                    className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#DFC07A]"
+                  >
+                    <option value="КМБ">КМБ (порог 80% + поединок)</option>
+                    <option value="КПС">КПС (порог 80% + полигон)</option>
+                    <option value="КУС">КУС (офицерский, порог 90%)</option>
+                  </select>
+                </div>
               </div>
 
-              <select
-                value={asiCadetId}
-                onChange={(e) => setAsiCadetId(e.target.value)}
-                className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2.5 text-sm text-[#F2F2F2]"
-              >
-                {roster.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.callsign || p.discord_username || 'Курсант'} (ранг {p.rank_id ?? 0})
-                  </option>
-                ))}
-              </select>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block font-mono text-[10px] text-[#8E929B] mb-1">
+                    ТЕОРИЯ (%) *
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={examScore}
+                    onChange={(e) => setExamScore(e.target.value)}
+                    className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
+                  />
+                </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <select
-                  value={asiProgram}
-                  onChange={(e) => setAsiProgram(e.target.value as any)}
-                  className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#DFC07A]"
-                >
-                  <option value="КМБ">КМБ (порог 80% → Рядовой)</option>
-                  <option value="КПС">КПС (порог 80% → ВУС)</option>
-                  <option value="КУС">КУС (порог 90% → Офицер)</option>
-                </select>
+                <div>
+                  <label className="block font-mono text-[10px] text-[#8E929B] mb-1">
+                    ПРИСВАИВАЕМАЯ ВУС *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={examVus}
+                    onChange={(e) => setExamVus(e.target.value)}
+                    className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
+                  />
+                </div>
 
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={asiTheoryScore}
-                  onChange={(e) => setAsiTheoryScore(Number(e.target.value))}
-                  placeholder="Теория %"
-                  className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                />
-
-                <select
-                  value={asiVerdict}
-                  onChange={(e) => setAsiVerdict(e.target.value as any)}
-                  className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                >
-                  <option value="ЗАЧТЕНО">ЗАЧТЕНО</option>
-                  <option value="ПЕРЕСДАЧА">ПЕРЕСДАЧА</option>
-                  <option value="ОТЧИСЛЕН">ОТЧИСЛЕН</option>
-                </select>
+                <div>
+                  <label className="block font-mono text-[10px] text-[#8E929B] mb-1">
+                    ВЕРДИКТ ООКС *
+                  </label>
+                  <select
+                    value={examPassed ? 'pass' : 'retake'}
+                    onChange={(e) => setExamPassed(e.target.value === 'pass')}
+                    className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#2ECC71]"
+                  >
+                    <option value="pass">ЗАЧТЕНО (выдать сертификат)</option>
+                    <option value="retake">ПЕРЕСДАЧА</option>
+                  </select>
+                </div>
               </div>
-
-              <div>
-                <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                  ПРИСВАИВАЕМАЯ ВУС (12 СПЕЦИАЛЬНОСТЕЙ ИСИ)
-                </label>
-                <select
-                  value={asiAssignedVus}
-                  onChange={(e) => setAsiAssignedVus(e.target.value)}
-                  className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                >
-                  {VUS_12_CATALOG.map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <label className="flex items-center gap-2 text-xs text-[#8E929B]">
-                <input
-                  type="checkbox"
-                  checked={asiPracticeOk}
-                  onChange={(e) => setAsiPracticeOk(e.target.checked)}
-                  className="accent-[#C5A059]"
-                />
-                <span>Практический зачёт / поединок / командный практикум сдан</span>
-              </label>
 
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full rounded-[4px] bg-imperial-gold-grad py-3 font-mono text-xs font-bold uppercase text-[#121316]"
+                className="w-full rounded-[4px] bg-imperial-gold-grad py-2.5 font-mono text-xs font-bold uppercase text-[#121316]"
               >
-                ВЫДАТЬ СЕРТИФИКАТ И ОБНОВИТЬ ВУС
+                ОФОРМИТЬ ПРОТОКОЛ АСИ
               </button>
             </form>
           </TacticalCard>
-        )}
 
-        {asiSubTab === 'drill' && (
-          <TacticalCard className="p-5 sm:p-6">
-            <form onSubmit={handlePublishDrill} className="space-y-3.5">
-              <div className="font-mono text-xs font-bold uppercase text-[#C5A059]">
-                Отчёт о полевой подготовке (ООЛС ИСИ)
+          <TacticalCard className="p-5 space-y-3">
+            <div className="font-mono text-xs font-bold uppercase text-[#C5A059]">
+              ЖУРНАЛ ПОЛЕВОЙ ПОДГОТОВКИ И УЧЕНИЙ (ООЛС ИСИ)
+            </div>
+            <form onSubmit={handleRecordOols} className="space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  type="text"
+                  required
+                  value={oolTopic}
+                  onChange={(e) => setOolTopic(e.target.value)}
+                  placeholder="Тема тактического занятия *"
+                  className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
+                />
+                <input
+                  type="text"
+                  required
+                  value={oolForces}
+                  onChange={(e) => setOolForces(e.target.value)}
+                  placeholder="Привлекаемые силы *"
+                  className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
+                />
+                <select
+                  value={oolGrade}
+                  onChange={(e) => setOolGrade(e.target.value)}
+                  className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#DFC07A]"
+                >
+                  <option value="ОТЛИЧНО">Оценка: ОТЛИЧНО</option>
+                  <option value="ХОРОШО">Оценка: ХОРОШО</option>
+                  <option value="УДОВЛЕТВОРИТЕЛЬНО">Оценка: УДОВЛЕТВОРИТЕЛЬНО</option>
+                </select>
               </div>
               <input
                 type="text"
-                required
-                value={drillTopic}
-                onChange={(e) => setDrillTopic(e.target.value)}
-                placeholder="Тема тактического занятия..."
-                className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-              />
-              <div className="grid grid-cols-2 gap-3">
-                <input
-                  type="text"
-                  value={drillForces}
-                  onChange={(e) => setDrillForces(e.target.value)}
-                  placeholder="Привлекаемые силы"
-                  className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                />
-                <select
-                  value={drillRating}
-                  onChange={(e) => setDrillRating(e.target.value)}
-                  className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#DFC07A]"
-                >
-                  <option value="ОТЛИЧНО">ОТЛИЧНО</option>
-                  <option value="ХОРОШО">ХОРОШО</option>
-                  <option value="УДОВЛЕТВОРИТЕЛЬНО">УДОВЛЕТВОРИТЕЛЬНО</option>
-                </select>
-              </div>
-              <textarea
-                rows={2}
-                value={drillNotes}
-                onChange={(e) => setDrillNotes(e.target.value)}
-                placeholder="Заключение инструктора..."
-                className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] p-3 text-sm text-[#F2F2F2]"
+                value={oolNotes}
+                onChange={(e) => setOolNotes(e.target.value)}
+                placeholder="Итоги и замечания старшего инструктора ООЛС..."
+                className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
               />
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full rounded-[4px] bg-imperial-gold-grad py-3 font-mono text-xs font-bold uppercase text-[#121316]"
+                className="w-full rounded-[4px] border border-[#C5A059] py-2 font-mono text-xs font-bold uppercase text-[#DFC07A]"
               >
-                ОПУБЛИКОВАТЬ ОТЧЁТ ООЛС
+                ЗАФИКСИРОВАТЬ УЧЕНИЕ ООЛС
               </button>
             </form>
           </TacticalCard>
-        )}
-      </div>
-    );
-  }
 
-  if (terminal === 'alert' && isHighCommand) {
-    return (
-      <TacticalCard className="p-5 sm:p-6">
-        <form onSubmit={handleSaveAlert} className="space-y-4">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase text-[#C5A059]">
-            <Radio className="h-4 w-4 text-[#E74C3C]" />
-            <span>Управление сигналами боевой готовности 8-го ОТО</span>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-            {['ПОВСЕДНЕВНЫЙ', 'УТ', 'БТ', 'КТО', 'ПИИ'].map((lvl) => (
-              <button
-                key={lvl}
-                type="button"
-                onClick={() => setAlertLevel(lvl)}
-                className={`rounded-[4px] border py-2.5 font-mono text-xs uppercase ${
-                  alertLevel === lvl
-                    ? 'border-[#C5A059] bg-[#C5A059]/20 text-[#DFC07A] font-bold'
-                    : 'border-[#C5A059]/15 bg-[#121316] text-[#8E929B]'
-                }`}
-              >
-                {lvl}
-              </button>
-            ))}
-          </div>
-
-          <textarea
-            rows={3}
-            value={alertMessage}
-            onChange={(e) => setAlertMessage(e.target.value)}
-            placeholder="Оперативная сводка для всех подразделений..."
-            className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] p-3 text-sm text-[#F2F2F2]"
+          {/* СВОДКА АСИ ПО ВЫПУСКНИКАМ И 12 ПРОФИЛЯМ ВУС */}
+          <CommandSummariesPanel
+            mode="asi"
+            activeActor={activeActor}
+            activeRoster={rosterForSelect}
+            disciplinaryList={disciplinaryList}
+            complaintsList={complaintsList}
           />
+        </div>
+      )}
 
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full rounded-[4px] bg-imperial-gold-grad py-3 font-mono text-xs font-bold uppercase text-[#121316]"
-          >
-            ПРИМЕНИТЬ РЕЖИМ ГОТОВНОСТИ
-          </button>
-        </form>
-      </TacticalCard>
-    );
-  }
+      {/* ==================== РЕЖИМ ТРЕВОГИ ==================== */}
+      {terminal === 'alert' && isHighCommand && (
+        <TacticalCard className="p-5 space-y-4">
+          <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase text-[#E74C3C]">
+            <Radio className="h-4 w-4" />
+            <span>УПРАВЛЕНИЕ РЕЖИМОМ БОЕВОЙ ГОТОВНОСТИ 8-ГО ОТО</span>
+          </div>
 
-  return null;
+          <form onSubmit={handleUpdateAlert} className="space-y-3">
+            <div>
+              <label className="block font-mono text-[10px] text-[#8E929B] mb-1">
+                РЕЖИМ ТРЕВОГИ *
+              </label>
+              <select
+                value={alertLevel}
+                onChange={(e) => setAlertLevel(e.target.value)}
+                className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2.5 text-sm font-bold text-[#F2F2F2]"
+              >
+                <option value="ПОВСЕДНЕВНЫЙ">ПОВСЕДНЕВНЫЙ (Штатный режим)</option>
+                <option value="УТ">СИГНАЛ УТ (Учебная тревога)</option>
+                <option value="БТ">СИГНАЛ БТ (Боевая тревога — 15 мин.)</option>
+                <option value="КТО">РЕЖИМ КТО (Контртеррористическая операция)</option>
+                <option value="ПИИ">РЕЖИМ ПИИ (Противодействие иностранной интервенции)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-mono text-[10px] text-[#8E929B] mb-1">
+                ОПЕРАТИВНОЕ СООБЩЕНИЕ ДЛЯ ЛИЧНОГО СОСТАВА
+              </label>
+              <input
+                type="text"
+                value={alertMessage}
+                onChange={(e) => setAlertMessage(e.target.value)}
+                placeholder="Укажите сервер, квадрат сбора или распоряжение штаба..."
+                className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full rounded-[4px] bg-[#E74C3C] py-3 font-mono text-xs font-bold uppercase text-[#121316]"
+            >
+              ПЕРЕКЛЮЧИТЬ РЕЖИМ ГОТОВНОСТИ 8-ГО ОТО
+            </button>
+          </form>
+        </TacticalCard>
+      )}
+    </div>
+  );
 }
