@@ -16,8 +16,10 @@ import { TicketChatBox } from '@/components/ui/TicketChatBox';
 
 interface ReportsAndComplaintsProps {
   profile: Record<string, any>;
+  allProfiles?: Record<string, any>[];
   initialReports: Record<string, any>[];
   initialComplaints: Record<string, any>[];
+  myActivePenalties?: Record<string, any>[];
 }
 
 const REPORT_TEMPLATES = [
