@@ -26,6 +26,16 @@ interface CommandCenterProps {
   initialReports?: Record<string, any>[];
 }
 
+const DEPT_NAME_TO_CODE: Record<string, string> = {
+  'Имперский Генеральный Штаб': 'ИГШ',
+  'Имперский сухопутный корпус': 'ИСК',
+  'Имперский воздушный корпус': 'ИВК',
+  'Имперский специальный корпус': 'ИСпК',
+  'Имперская служба безопасности': 'ИСБ',
+  'Имперская служба инструктирования': 'ИСИ',
+  'Имперская служба обеспечения': 'ИСО',
+};
+
 const DEPT_ROLES_CATALOG: Record<string, string[]> = {
   ИГШ: [
     'Главнокомандующий',
@@ -331,17 +341,85 @@ export function CommandCenter({
 
   const handleReportDecision = async (rep: Record<string, any>, decision: 'approved' | 'rejected') => {
     setBusy(true);
+    setFeedback(null);
     const supabase = createClient();
+
     await supabase
       .from('reports')
       .update({ status: decision, reviewed_by: activeActor.id })
       .eq('id', rep.id);
+
+    let autoNote = '';
+
+    if (decision === 'approved') {
+      const targetSoldierIdVal = rep.author_id || rep.profile_id;
+      const soldier = profiles.find((p) => p.id === targetSoldierIdVal);
+      const rType = String(rep.report_type || '').toUpperCase();
+      const payload = rep.payload || {};
+
+      if (soldier) {
+        const patch: Record<string, any> = {};
+
+        // 1. Автозачисление по РАПОРТ (ВСТУПЛЕНИЕ)
+        if (rType.includes('ВСТУПЛЕНИЕ')) {
+          const desiredDeptName = String(payload['ЖЕЛАЕМОЕ СОЕДИНЕНИЕ'] || '').trim();
+          const mappedCode = DEPT_NAME_TO_CODE[desiredDeptName] || desiredDeptName;
+          if (mappedCode) {
+            patch.department_code = mappedCode;
+            patch.onboarding_status = 'active_duty';
+            if (Number(soldier.rank_id ?? 0) < 1) {
+              patch.rank_id = 1;
+              patch.rank_assigned_at = new Date().toISOString();
+            }
+            autoNote = ` Боец автоматически зачислен в ${mappedCode} (назначьте жетон и слот в «Кадровом приказе»).`;
+          }
+        }
+
+        // 2. Автоперевод по РАПОРТ (ПЕРЕВОД)
+        if (rType.includes('ПЕРЕВОД')) {
+          const toDeptName = String(payload['ПЕРЕВОД В КАКОЕ СОЕДИНЕНИЕ'] || '').trim();
+          const mappedCode = DEPT_NAME_TO_CODE[toDeptName] || toDeptName;
+          if (mappedCode) {
+            patch.department_code = mappedCode;
+            if ('squad_unit' in soldier) patch.squad_unit = null;
+            autoNote = ` Боец автоматически переведён в ${mappedCode}.`;
+          }
+        }
+
+        // 3. Автоназначение по РАПОРТ (ДОЛЖНОСТЬ)
+        if (rType.includes('ДОЛЖНОСТЬ')) {
+          const desiredRole = String(
+            payload['ЖЕЛАЕМАЯ ДОЛЖНОСТЬ'] || payload['ДОЛЖНОСТЬ'] || ''
+          ).trim();
+          if (desiredRole) {
+            if ('position' in soldier) patch.position = desiredRole;
+            if ('position_title' in soldier) patch.position_title = desiredRole;
+            if (
+              POSITIONAL_AUTO_TIER[desiredRole] &&
+              Number(soldier.rank_id ?? 1) < POSITIONAL_AUTO_TIER[desiredRole]
+            ) {
+              patch.rank_id = POSITIONAL_AUTO_TIER[desiredRole];
+              patch.rank_assigned_at = new Date().toISOString();
+            }
+            autoNote = ` Должность «${desiredRole}» автоматически внесена в личное дело.`;
+          }
+        }
+
+        if (Object.keys(patch).length > 0) {
+          await supabase.from('profiles').update(patch).eq('id', soldier.id);
+        }
+      }
+    }
+
     setReportsList((prev) =>
       prev.map((item) => (item.id === rep.id ? { ...item, status: decision } : item))
     );
     setFeedback({
       type: 'ok',
-      text: decision === 'approved' ? 'Рапорт утверждён.' : 'Рапорт отклонён.',
+      text:
+        decision === 'approved'
+          ? `Рапорт утверждён и тикет закрыт.${autoNote}`
+          : 'Рапорт отклонён и тикет закрыт.',
     });
     await refreshAll();
     setBusy(false);
