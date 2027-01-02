@@ -13,7 +13,6 @@ import {
   Search,
   ChevronDown,
   ChevronUp,
-  UserCheck,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { TacticalCard } from '@/components/ui/TacticalCard';
@@ -21,7 +20,7 @@ import { TacticalCard } from '@/components/ui/TacticalCard';
 interface DocumentsLibraryProps {
   profile: Record<string, any>;
   initialDocs: Record<string, any>[];
-  initialKbo: Record<string, any>[];
+  initialKbo?: Record<string, any>[];
   initialAllies: Record<string, any>[];
   initialBanned: Record<string, any>[];
   initialAgreements: Record<string, any>[];
@@ -32,17 +31,15 @@ interface DocumentsLibraryProps {
 export function DocumentsLibrary({
   profile,
   initialDocs,
-  initialKbo,
   initialAllies,
   initialBanned,
   initialAgreements,
   initialBlacklist,
   defaultCmsOpen = false,
 }: DocumentsLibraryProps) {
-  const [activeTab, setActiveTab] = useState<'charters' | 'kbo' | 'diplomacy' | 'blacklist'>('charters');
+  const [activeTab, setActiveTab] = useState<'charters' | 'diplomacy' | 'blacklist'>('charters');
   const [cmsOpen, setCmsOpen] = useState(defaultCmsOpen);
   const [docs, setDocs] = useState(initialDocs);
-  const [kbo, setKbo] = useState(initialKbo);
   const [allies, setAllies] = useState(initialAllies);
   const [banned, setBanned] = useState(initialBanned);
   const [agreements, setAgreements] = useState(initialAgreements);
@@ -51,7 +48,6 @@ export function DocumentsLibrary({
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedDocId, setExpandedDocId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const [docCode, setDocCode] = useState('');
   const [docCategory, setDocCategory] = useState('Устав');
@@ -64,16 +60,15 @@ export function DocumentsLibrary({
     profile.department_code === 'ИГШ' ||
     Number(profile.rank_id ?? 0) >= 9;
 
-  const canManageBlacklist =
+  const isSecurityOrAdmin =
     isIgshAdmin ||
     profile.department_code === 'ИСБ' ||
-    Number(profile.rank_id ?? 0) >= 8;
+    profile.attached_service === 'ИСБ';
 
   const handleAddDoc = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!docTitle.trim() || (!docUrl.trim() && !docContent.trim())) return;
     setBusy(true);
-    setStatusMsg(null);
 
     const supabase = createClient();
     const { data, error } = await supabase
@@ -94,7 +89,6 @@ export function DocumentsLibrary({
       setDocTitle('');
       setDocUrl('');
       setDocContent('');
-      setStatusMsg('Документ со ссылкой опубликован в библиотеке.');
     }
     setBusy(false);
   };
@@ -103,28 +97,21 @@ export function DocumentsLibrary({
     const supabase = createClient();
     await supabase.from('documents_library').delete().eq('id', id);
     setDocs((prev) => prev.filter((d) => d.id !== id));
-    setStatusMsg('Документ удалён.');
   };
 
-  const handleDeleteKbo = async (id: string) => {
-    const supabase = createClient();
-    await supabase.from('kbo_kits').delete().eq('id', id);
-    setKbo((prev) => prev.filter((k) => k.id !== id));
-    setStatusMsg('Карточка КБО удалена.');
-  };
-
-  const handleDeleteDiplomacy = async (table: 'diplomacy_allies' | 'diplomacy_banned' | 'diplomacy_agreements', id: string) => {
+  const handleDeleteDiplomacy = async (
+    table: 'diplomacy_allies' | 'diplomacy_banned' | 'diplomacy_agreements',
+    id: string
+  ) => {
     const supabase = createClient();
     await supabase.from(table).delete().eq('id', id);
     if (table === 'diplomacy_allies') setAllies((prev) => prev.filter((x) => x.id !== id));
     if (table === 'diplomacy_banned') setBanned((prev) => prev.filter((x) => x.id !== id));
     if (table === 'diplomacy_agreements') setAgreements((prev) => prev.filter((x) => x.id !== id));
-    setStatusMsg('Запись удалена из раздела дипломатии.');
   };
 
   const handleRemoveFromBlacklist = async (item: Record<string, any>) => {
     setBusy(true);
-    setStatusMsg(null);
     const supabase = createClient();
 
     if (item.profile_id) {
@@ -138,23 +125,19 @@ export function DocumentsLibrary({
       await supabase
         .from('profiles')
         .update({ onboarding_status: 'pending_screening' })
-        .eq('discord_id', item.discord_id);
+        .eq('discord_id', String(item.discord_id));
 
-      await supabase.from('blacklist_registry').delete().eq('discord_id', item.discord_id);
+      await supabase
+        .from('blacklist_registry')
+        .delete()
+        .eq('discord_id', String(item.discord_id));
     }
 
-    if (!item.is_virtual && item.id) {
+    if (item.id && !String(item.id).startsWith('prof-')) {
       await supabase.from('blacklist_registry').delete().eq('id', item.id);
     }
 
-    setBlacklist((prev) =>
-      prev.filter(
-        (b) =>
-          b.id !== item.id &&
-          (!item.discord_id || b.discord_id !== item.discord_id)
-      )
-    );
-    setStatusMsg(`Пользователь «${item.target_name || item.discord_id}» исключён из Чёрного списка.`);
+    setBlacklist((prev) => prev.filter((x) => x.id !== item.id));
     setBusy(false);
   };
 
@@ -177,7 +160,7 @@ export function DocumentsLibrary({
             </div>
             <div>
               <div className="font-mono text-[11px] uppercase tracking-widest text-[#C5A059]">
-                НОРМАТИВНАЯ БАЗА 8-ГО ОТО // УСТАВЫ, КБО И РЕЕСТРЫ
+                НОРМАТИВНАЯ БАЗА 8-ГО ОТО // УСТАВЫ И РЕЕСТРЫ
               </div>
               <h1 className="text-lg sm:text-xl font-bold uppercase tracking-wider text-[#F2F2F2]">
                 Библиотека и внешние реестры
@@ -204,7 +187,6 @@ export function DocumentsLibrary({
         <div className="mt-4 flex items-center gap-1.5 overflow-x-auto pb-1 font-mono text-[10px]">
           {[
             { id: 'charters', label: `УСТАВЫ И ТАБЕЛИ (${docs.length})` },
-            { id: 'kbo', label: `КБО (${kbo.length})` },
             { id: 'diplomacy', label: 'ДИПЛОМАТИЯ ИГШ' },
             { id: 'blacklist', label: `РЕЕСТР ЧС (${blacklist.length})` },
           ].map((t) => (
@@ -224,12 +206,6 @@ export function DocumentsLibrary({
         </div>
       </TacticalCard>
 
-      {statusMsg && (
-        <div className="rounded-[4px] border border-[#2ECC71]/40 bg-[#2ECC71]/10 p-3 font-mono text-xs text-[#2ECC71]">
-          {statusMsg}
-        </div>
-      )}
-
       {isIgshAdmin && cmsOpen && (
         <TacticalCard className="p-5 border-[#C5A059]/45 space-y-4">
           <div className="font-mono text-xs font-bold uppercase text-[#C5A059]">
@@ -247,7 +223,7 @@ export function DocumentsLibrary({
                   required
                   value={docCode}
                   onChange={(e) => setDocCode(e.target.value)}
-                  placeholder="Напр.: ОУ №001 или ИГШ-П №001"
+                  placeholder="Напр.: ОУ №001 или ИГШ-Т №003"
                   className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
                 />
               </div>
@@ -262,7 +238,6 @@ export function DocumentsLibrary({
                   className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#DFC07A]"
                 >
                   <option value="Устав">Устав</option>
-                  <option value="Положение">Положение</option>
                   <option value="Табель">Табель</option>
                   <option value="Регламент">Регламент</option>
                   <option value="Директива">Директива / Приказ</option>
@@ -342,7 +317,8 @@ export function DocumentsLibrary({
           ) : (
             filteredDocs.map((doc) => {
               const isExpanded = expandedDocId === doc.id;
-              const rawUrl = doc.doc_url || (String(doc.content || '').match(/https?:\/\/[^\s]+/)?.[0] ?? null);
+              const rawUrl =
+                doc.doc_url || (String(doc.content || '').match(/https?:\/\/[^\s]+/)?.[0] ?? null);
 
               return (
                 <TacticalCard key={doc.id} className="p-4 sm:p-5 space-y-2.5">
@@ -419,36 +395,6 @@ export function DocumentsLibrary({
         </div>
       )}
 
-      {activeTab === 'kbo' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {kbo.length === 0 ? (
-            <TacticalCard className="p-6 text-center text-xs text-[#8E929B] col-span-full">
-              Карточки комплектов КБО пока не внесены.
-            </TacticalCard>
-          ) : (
-            kbo.map((kit) => (
-              <TacticalCard key={kit.id} className="p-4 space-y-2">
-                <div className="flex items-center justify-between font-mono text-[10px] text-[#C5A059]">
-                  <span>{kit.dept_code || '8-Е ОТО'} • ТАБЕЛЬ КБО</span>
-                  {isIgshAdmin && (
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteKbo(kit.id)}
-                      className="rounded-[4px] border border-[#E74C3C]/30 p-1 text-[#E74C3C]"
-                      title="Удалить карточку КБО"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  )}
-                </div>
-                <div className="text-sm font-bold text-[#DFC07A]">{kit.title}</div>
-                <p className="text-xs text-[#8E929B] whitespace-pre-line">{kit.items_text || kit.description}</p>
-              </TacticalCard>
-            ))
-          )}
-        </div>
-      )}
-
       {activeTab === 'diplomacy' && (
         <div className="space-y-4">
           <TacticalCard className="p-4 space-y-2">
@@ -457,7 +403,10 @@ export function DocumentsLibrary({
               <span>ДРУЖЕСТВЕННЫЕ ФОРМИРОВАНИЯ ({allies.length})</span>
             </div>
             {allies.map((a) => (
-              <div key={a.id} className="rounded-[4px] bg-[#121316] p-3 text-xs flex items-start justify-between gap-2">
+              <div
+                key={a.id}
+                className="rounded-[4px] bg-[#121316] p-3 text-xs flex items-start justify-between gap-2"
+              >
                 <div>
                   <div className="font-bold text-[#F2F2F2]">{a.clan_name}</div>
                   <div className="text-[#8E929B]">{a.notes || a.status}</div>
@@ -466,7 +415,8 @@ export function DocumentsLibrary({
                   <button
                     type="button"
                     onClick={() => handleDeleteDiplomacy('diplomacy_allies', a.id)}
-                    className="rounded-[4px] border border-[#E74C3C]/30 p-1 text-[#E74C3C]"
+                    className="rounded-[4px] border border-[#E74C3C]/30 p-1.5 text-[#E74C3C] hover:bg-[#E74C3C]/10 shrink-0"
+                    title="Удалить запись"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -481,16 +431,22 @@ export function DocumentsLibrary({
               <span>НЕЖЕЛАТЕЛЬНЫЕ ОРГАНИЗАЦИИ — ИНО / ИТО / ВНО ({banned.length})</span>
             </div>
             {banned.map((b) => (
-              <div key={b.id} className="rounded-[4px] bg-[#121316] p-3 text-xs flex items-start justify-between gap-2">
+              <div
+                key={b.id}
+                className="rounded-[4px] bg-[#121316] p-3 text-xs flex items-start justify-between gap-2"
+              >
                 <div>
-                  <div className="font-bold text-[#E74C3C]">{b.clan_name} ({b.category || 'ИНО'})</div>
+                  <div className="font-bold text-[#E74C3C]">
+                    {b.clan_name} ({b.category || 'ИНО'})
+                  </div>
                   <div className="text-[#8E929B]">{b.reason}</div>
                 </div>
                 {isIgshAdmin && (
                   <button
                     type="button"
                     onClick={() => handleDeleteDiplomacy('diplomacy_banned', b.id)}
-                    className="rounded-[4px] border border-[#E74C3C]/30 p-1 text-[#E74C3C]"
+                    className="rounded-[4px] border border-[#E74C3C]/30 p-1.5 text-[#E74C3C] hover:bg-[#E74C3C]/10 shrink-0"
+                    title="Удалить запись"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -504,7 +460,10 @@ export function DocumentsLibrary({
               МЕЖКЛАНОВЫЕ ДОГОВОРЁННОСТИ ({agreements.length})
             </div>
             {agreements.map((ag) => (
-              <div key={ag.id} className="rounded-[4px] bg-[#121316] p-3 text-xs flex items-start justify-between gap-2">
+              <div
+                key={ag.id}
+                className="rounded-[4px] bg-[#121316] p-3 text-xs flex items-start justify-between gap-2"
+              >
                 <div>
                   <div className="font-bold text-[#DFC07A]">{ag.title}</div>
                   <div className="text-[#8E929B]">{ag.details}</div>
@@ -513,7 +472,8 @@ export function DocumentsLibrary({
                   <button
                     type="button"
                     onClick={() => handleDeleteDiplomacy('diplomacy_agreements', ag.id)}
-                    className="rounded-[4px] border border-[#E74C3C]/30 p-1 text-[#E74C3C]"
+                    className="rounded-[4px] border border-[#E74C3C]/30 p-1.5 text-[#E74C3C] hover:bg-[#E74C3C]/10 shrink-0"
+                    title="Удалить запись"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -536,32 +496,32 @@ export function DocumentsLibrary({
                 key={item.id}
                 className="p-4 flex flex-wrap items-center justify-between gap-3 border-[#E74C3C]/35"
               >
-                <div className="space-y-1">
+                <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2 font-mono text-xs font-bold text-[#E74C3C]">
-                    <Ban className="h-3.5 w-3.5" />
-                    <span>{item.target_name || item.discord_id}</span>
+                    <Ban className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{item.target_name || item.discord_id}</span>
                   </div>
-                  <p className="text-xs text-[#8E929B]">{item.reason}</p>
                   {item.discord_id && (
                     <div className="font-mono text-[10px] text-[#8E929B]">
                       Discord ID: {item.discord_id}
                     </div>
                   )}
+                  <p className="text-xs text-[#8E929B]">{item.reason}</p>
                 </div>
 
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2 shrink-0">
                   <span className="font-mono text-[10px] text-[#8E929B]">
                     {item.created_at ? new Date(item.created_at).toLocaleDateString('ru-RU') : ''}
                   </span>
 
-                  {canManageBlacklist && (
+                  {isSecurityOrAdmin && (
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => handleRemoveFromBlacklist(item)}
-                      className="flex items-center gap-1.5 rounded-[4px] border border-[#2ECC71]/50 bg-[#2ECC71]/15 px-3 py-1.5 font-mono text-[10px] font-bold uppercase text-[#2ECC71] hover:bg-[#2ECC71] hover:text-[#121316] transition-colors"
+                      className="flex items-center gap-1 rounded-[4px] border border-[#2ECC71]/50 bg-[#2ECC71]/15 px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase text-[#2ECC71] hover:bg-[#2ECC71] hover:text-[#121316] transition-colors"
                     >
-                      <UserCheck className="h-3.5 w-3.5" />
+                      <Trash2 className="h-3 w-3" />
                       <span>СНЯТЬ ЧС</span>
                     </button>
                   )}
