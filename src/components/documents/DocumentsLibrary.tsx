@@ -13,6 +13,7 @@ import {
   Search,
   ChevronDown,
   ChevronUp,
+  UserCheck,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { TacticalCard } from '@/components/ui/TacticalCard';
@@ -41,17 +42,16 @@ export function DocumentsLibrary({
   const [activeTab, setActiveTab] = useState<'charters' | 'kbo' | 'diplomacy' | 'blacklist'>('charters');
   const [cmsOpen, setCmsOpen] = useState(defaultCmsOpen);
   const [docs, setDocs] = useState(initialDocs);
-  const [kbo, setKbo] = useState(initialKbo);
-  const [allies, setAllies] = useState(initialAllies);
-  const [banned, setBanned] = useState(initialBanned);
-  const [agreements, setAgreements] = useState(initialAgreements);
+  const [kbo] = useState(initialKbo);
+  const [allies] = useState(initialAllies);
+  const [banned] = useState(initialBanned);
+  const [agreements] = useState(initialAgreements);
   const [blacklist, setBlacklist] = useState(initialBlacklist);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedDocId, setExpandedDocId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // Форма CMS для добавления документа / ссылки
   const [docCode, setDocCode] = useState('');
   const [docCategory, setDocCategory] = useState('Устав');
   const [docTitle, setDocTitle] = useState('');
@@ -62,6 +62,9 @@ export function DocumentsLibrary({
     Boolean(profile.is_cms_admin) ||
     profile.department_code === 'ИГШ' ||
     Number(profile.rank_id ?? 0) >= 9;
+
+  const canManageBlacklist =
+    isIgshAdmin || profile.department_code === 'ИСБ';
 
   const handleAddDoc = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,6 +98,33 @@ export function DocumentsLibrary({
     const supabase = createClient();
     await supabase.from('documents_library').delete().eq('id', id);
     setDocs((prev) => prev.filter((d) => d.id !== id));
+  };
+
+  const handleRemoveBlacklist = async (item: Record<string, any>) => {
+    setBusy(true);
+    const supabase = createClient();
+
+    if (item.id && !String(item.id).startsWith('prof_')) {
+      await supabase.from('blacklist_registry').delete().eq('id', item.id);
+    }
+
+    if (item.discord_id && item.discord_id !== '—') {
+      await supabase.from('blacklist_registry').delete().eq('discord_id', item.discord_id);
+      await supabase
+        .from('profiles')
+        .update({ onboarding_status: 'pending_screening' })
+        .eq('discord_id', item.discord_id);
+    }
+
+    if (item.profile_id) {
+      await supabase
+        .from('profiles')
+        .update({ onboarding_status: 'pending_screening' })
+        .eq('id', item.profile_id);
+    }
+
+    setBlacklist((prev) => prev.filter((b) => b.id !== item.id));
+    setBusy(false);
   };
 
   const filteredDocs = docs.filter((d) => {
@@ -163,7 +193,6 @@ export function DocumentsLibrary({
         </div>
       </TacticalCard>
 
-      {/* ПАНЕЛЬ CMS ДЛЯ ДОБАВЛЕНИЯ ДОКУМЕНТОВ ПО ССЫЛКЕ ИЛИ ТЕКСТУ */}
       {isIgshAdmin && cmsOpen && (
         <TacticalCard className="p-5 border-[#C5A059]/45 space-y-4">
           <div className="font-mono text-xs font-bold uppercase text-[#C5A059]">
@@ -255,7 +284,6 @@ export function DocumentsLibrary({
         </TacticalCard>
       )}
 
-      {/* ==================== 1. УСТАВЫ И ТАБЕЛИ ==================== */}
       {activeTab === 'charters' && (
         <div className="space-y-3">
           <div className="relative">
@@ -353,7 +381,6 @@ export function DocumentsLibrary({
         </div>
       )}
 
-      {/* ==================== 2. КОМПЛЕКТЫ КБО ==================== */}
       {activeTab === 'kbo' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {kbo.length === 0 ? (
@@ -375,7 +402,6 @@ export function DocumentsLibrary({
         </div>
       )}
 
-      {/* ==================== 3. ДИПЛОМАТИЯ ИГШ ==================== */}
       {activeTab === 'diplomacy' && (
         <div className="space-y-4">
           <TacticalCard className="p-4 space-y-2">
@@ -418,7 +444,6 @@ export function DocumentsLibrary({
         </div>
       )}
 
-      {/* ==================== 4. РЕЕСТР ЧЁРНОГО СПИСКА ==================== */}
       {activeTab === 'blacklist' && (
         <div className="space-y-2.5">
           {blacklist.length === 0 ? (
@@ -427,17 +452,31 @@ export function DocumentsLibrary({
             </TacticalCard>
           ) : (
             blacklist.map((item) => (
-              <TacticalCard key={item.id} className="p-4 flex items-start justify-between gap-3 border-[#E74C3C]/30">
+              <TacticalCard key={item.id} className="p-4 flex items-center justify-between gap-3 border-[#E74C3C]/30">
                 <div>
                   <div className="flex items-center gap-2 font-mono text-xs font-bold text-[#E74C3C]">
                     <Ban className="h-3.5 w-3.5" />
-                    <span>{item.target_name || item.discord_id}</span>
+                    <span>{item.target_name || item.callsign || item.discord_id}</span>
                   </div>
+                  {item.discord_id && item.discord_id !== '—' && (
+                    <div className="font-mono text-[10px] text-[#8E929B] mt-0.5">
+                      DISCORD ID: {item.discord_id}
+                    </div>
+                  )}
                   <p className="mt-1 text-xs text-[#8E929B]">{item.reason}</p>
                 </div>
-                <span className="font-mono text-[10px] text-[#8E929B]">
-                  {item.created_at ? new Date(item.created_at).toLocaleDateString('ru-RU') : ''}
-                </span>
+
+                {canManageBlacklist && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleRemoveBlacklist(item)}
+                    className="shrink-0 flex items-center gap-1.5 rounded-[4px] border border-[#2ECC71]/40 bg-[#2ECC71]/15 px-3 py-1.5 font-mono text-[10px] font-bold uppercase text-[#2ECC71] hover:bg-[#2ECC71] hover:text-[#121316] transition-colors"
+                  >
+                    <UserCheck className="h-3.5 w-3.5" />
+                    <span>СНЯТЬ ЧС</span>
+                  </button>
+                )}
               </TacticalCard>
             ))
           )}
