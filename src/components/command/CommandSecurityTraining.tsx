@@ -67,6 +67,7 @@ const VUS_12_CATALOG = [
 interface CommandSecurityTrainingProps {
   terminal: 'asb' | 'asi' | 'alert';
   activeActor: Record<string, any>;
+  activeRoster?: Record<string, any>[];
   profiles: Record<string, any>[];
   disciplinaryList: Record<string, any>[];
   complaintsList: Record<string, any>[];
@@ -83,6 +84,7 @@ interface CommandSecurityTrainingProps {
 export function CommandSecurityTraining({
   terminal,
   activeActor,
+  activeRoster,
   profiles,
   disciplinaryList,
   complaintsList,
@@ -95,17 +97,19 @@ export function CommandSecurityTraining({
   setFeedback,
   refreshAll,
 }: CommandSecurityTrainingProps) {
+  const roster = activeRoster || profiles;
+
   const [asbSubTab, setAsbSubTab] = useState<'issue' | 'cases' | 'complaints'>('issue');
   const [asiSubTab, setAsiSubTab] = useState<'exam' | 'drill'>('exam');
 
-  const [asbTargetId, setAsbTargetId] = useState<string>(profiles[0]?.id || '');
+  const [asbTargetId, setAsbTargetId] = useState<string>(roster[0]?.id || '');
   const [asbArticle, setAsbArticle] = useState(DU_ARTICLES[0]);
   const [asbPenalty, setAsbPenalty] = useState<'warning' | 'reprimand' | 'demote'>('warning');
   const [asbWorkoff, setAsbWorkoff] = useState(WORKOFF_OPTIONS[0]);
   const [asbNarrative, setAsbNarrative] = useState('');
   const [complaintNotes, setComplaintNotes] = useState<Record<string, string>>({});
 
-  const [asiCadetId, setAsiCadetId] = useState<string>(profiles[0]?.id || '');
+  const [asiCadetId, setAsiCadetId] = useState<string>(roster[0]?.id || '');
   const [asiProgram, setAsiProgram] = useState<'КМБ' | 'КПС' | 'КУС'>('КМБ');
   const [asiTheoryScore, setAsiTheoryScore] = useState<number>(90);
   const [asiPracticeOk, setAsiPracticeOk] = useState<boolean>(true);
@@ -124,7 +128,7 @@ export function CommandSecurityTraining({
 
   const handleIssuePenalty = async (e: React.FormEvent) => {
     e.preventDefault();
-    const target = profiles.find((p) => p.id === asbTargetId);
+    const target = roster.find((p) => p.id === asbTargetId);
     if (!target) return;
     setBusy(true);
     setFeedback(null);
@@ -223,7 +227,7 @@ export function CommandSecurityTraining({
 
   const handleProcessExam = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cadet = profiles.find((p) => p.id === asiCadetId);
+    const cadet = roster.find((p) => p.id === asiCadetId);
     if (!cadet) return;
     setBusy(true);
     setFeedback(null);
@@ -349,7 +353,7 @@ export function CommandSecurityTraining({
                 onChange={(e) => setAsbTargetId(e.target.value)}
                 className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2.5 text-sm text-[#F2F2F2]"
               >
-                {profiles.map((p) => (
+                {roster.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.department_code === 'ИСпК' && !isHighCommand
                       ? '[ЗАКРЫТЫЙ КОНТУР // ИСПК]'
@@ -578,7 +582,7 @@ export function CommandSecurityTraining({
                 onChange={(e) => setAsiCadetId(e.target.value)}
                 className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2.5 text-sm text-[#F2F2F2]"
               >
-                {profiles.map((p) => (
+                {roster.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.callsign || p.discord_username || 'Курсант'} (ранг {p.rank_id ?? 0})
                   </option>
