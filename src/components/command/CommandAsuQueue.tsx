@@ -189,46 +189,69 @@ export function CommandAsuQueue({
           {pendingApps.length === 0 ? (
             <p className="text-xs text-[#8E929B]">Очередь кандидатов пуста.</p>
           ) : (
-            pendingApps.map((app) => (
-              <div
-                key={app.id}
-                className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] p-4 space-y-2.5 text-xs"
-              >
-                <div className="flex items-center justify-between font-mono text-[10px] text-[#C5A059]">
-                  <span>СТУПЕНЬ {app.step} // КАНДИДАТ</span>
-                  <span>
-                    {app.created_at ? new Date(app.created_at).toLocaleDateString('ru-RU') : ''}
-                  </span>
+            pendingApps.map((app) => {
+              const applicant =
+                app.profiles ||
+                profiles.find((p) => p.id === (app.applicant_id || app.profile_id)) ||
+                null;
+              const discordNick =
+                applicant?.discord_username ||
+                app.discord_username ||
+                app.answers?.['Discord ник'] ||
+                'Не указан';
+              const discordId = applicant?.discord_id || app.discord_id || '—';
+
+              return (
+                <div
+                  key={app.id}
+                  className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] p-4 space-y-2.5 text-xs"
+                >
+                  <div className="flex items-center justify-between font-mono text-[10px] text-[#C5A059]">
+                    <span>СТУПЕНЬ {app.step} // КАНДИДАТ</span>
+                    <span>
+                      {app.created_at ? new Date(app.created_at).toLocaleDateString('ru-RU') : ''}
+                    </span>
+                  </div>
+
+                  <div className="rounded-[4px] border border-[#C5A059]/25 bg-[#181A1F] px-3 py-2 font-mono text-[11px] flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      <span className="text-[#8E929B]">DISCORD НИК: </span>
+                      <strong className="text-[#DFC07A]">{discordNick}</strong>
+                    </span>
+                    <span className="text-[10px] text-[#8E929B]">ID: {discordId}</span>
+                  </div>
+
+                  <div className="space-y-1 text-[#8E929B]">
+                    {Object.entries(app.answers || {}).map(([k, v]) => (
+                      <div key={k}>
+                        <strong className="text-[#F2F2F2]">{k}:</strong> {String(v)}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5 pt-1 font-mono text-[10px]">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleApplicationDecision(app, 'approved')}
+                      className="flex items-center justify-center gap-1 rounded-[4px] bg-[#2ECC71] py-2 font-bold uppercase text-[#121316]"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>ОДОБРИТЬ</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleApplicationDecision(app, 'rejected')}
+                      className="flex items-center justify-center gap-1 rounded-[4px] border border-[#E74C3C] py-2 font-bold uppercase text-[#E74C3C]"
+                    >
+                      <XCircle className="h-3.5 w-3.5" />
+                      <span>ОТКЛОНИТЬ</span>
+                    </button>
+                  </div>
                 </div>
-                <div className="space-y-1 text-[#8E929B]">
-                  {Object.entries(app.answers || {}).map(([k, v]) => (
-                    <div key={k}>
-                      <strong className="text-[#F2F2F2]">{k}:</strong> {String(v)}
-                    </div>
-                  ))}
-                </div>
-                <div className="grid grid-cols-2 gap-2.5 pt-1 font-mono text-[10px]">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => handleApplicationDecision(app, 'approved')}
-                    className="flex items-center justify-center gap-1 rounded-[4px] bg-[#2ECC71] py-2 font-bold uppercase text-[#121316]"
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    <span>ОДОБРИТЬ</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => handleApplicationDecision(app, 'rejected')}
-                    className="flex items-center justify-center gap-1 rounded-[4px] border border-[#E74C3C] py-2 font-bold uppercase text-[#E74C3C]"
-                  >
-                    <XCircle className="h-3.5 w-3.5" />
-                    <span>ОТКЛОНИТЬ</span>
-                  </button>
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </TacticalCard>
       )}
