@@ -383,9 +383,10 @@ export function CommandCenter({
     } else {
       if (isBan) {
         const targetDisId = selectedSoldier.discord_id || selectedSoldier.id;
-        await supabase.from('blacklist').delete().eq('discord_id', targetDisId);
-        await supabase.from('blacklist').insert({
+        await supabase.from('blacklist_registry').delete().eq('discord_id', targetDisId);
+        await supabase.from('blacklist_registry').insert({
           discord_id: targetDisId,
+          ban_type: 'ЧС Блока',
           target_name: editCallsign.trim() || selectedSoldier.discord_username || 'Нарушитель',
           reason: 'Внесён в ЧС приказом АСУ ИГШ',
         });
