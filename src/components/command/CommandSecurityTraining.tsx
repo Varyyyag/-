@@ -1,9 +1,17 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Radio, Scale, GraduationCap, Lock } from 'lucide-react';
+import {
+  Scale,
+  GraduationCap,
+  Radio,
+  Lock,
+  CheckCircle2,
+  XCircle,
+} from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { TacticalCard } from '@/components/ui/TacticalCard';
+import { TicketChatBox } from '@/components/ui/TicketChatBox';
 
 const DU_ARTICLES = [
   'Ст. 1 — Нарушение субординации и игнор уставных маркеров',
@@ -59,7 +67,6 @@ const VUS_12_CATALOG = [
 interface CommandSecurityTrainingProps {
   terminal: 'asb' | 'asi' | 'alert';
   activeActor: Record<string, any>;
-  activeRoster: Record<string, any>[];
   profiles: Record<string, any>[];
   disciplinaryList: Record<string, any>[];
   complaintsList: Record<string, any>[];
@@ -68,15 +75,14 @@ interface CommandSecurityTrainingProps {
   canAccessAsb: boolean;
   canAccessAsi: boolean;
   busy: boolean;
-  setBusy: (val: boolean) => void;
-  setFeedback: (val: { type: 'ok' | 'err'; text: string } | null) => void;
+  setBusy: (v: boolean) => void;
+  setFeedback: (f: { type: 'ok' | 'err'; text: string } | null) => void;
   refreshAll: () => Promise<void>;
 }
 
 export function CommandSecurityTraining({
   terminal,
   activeActor,
-  activeRoster,
   profiles,
   disciplinaryList,
   complaintsList,
@@ -92,13 +98,14 @@ export function CommandSecurityTraining({
   const [asbSubTab, setAsbSubTab] = useState<'issue' | 'cases' | 'complaints'>('issue');
   const [asiSubTab, setAsiSubTab] = useState<'exam' | 'drill'>('exam');
 
-  const [asbTargetId, setAsbTargetId] = useState<string>(activeRoster[0]?.id || '');
+  const [asbTargetId, setAsbTargetId] = useState<string>(profiles[0]?.id || '');
   const [asbArticle, setAsbArticle] = useState(DU_ARTICLES[0]);
   const [asbPenalty, setAsbPenalty] = useState<'warning' | 'reprimand' | 'demote'>('warning');
   const [asbWorkoff, setAsbWorkoff] = useState(WORKOFF_OPTIONS[0]);
   const [asbNarrative, setAsbNarrative] = useState('');
+  const [complaintNotes, setComplaintNotes] = useState<Record<string, string>>({});
 
-  const [asiCadetId, setAsiCadetId] = useState<string>(activeRoster[0]?.id || '');
+  const [asiCadetId, setAsiCadetId] = useState<string>(profiles[0]?.id || '');
   const [asiProgram, setAsiProgram] = useState<'КМБ' | 'КПС' | 'КУС'>('КМБ');
   const [asiTheoryScore, setAsiTheoryScore] = useState<number>(90);
   const [asiPracticeOk, setAsiPracticeOk] = useState<boolean>(true);
@@ -164,7 +171,10 @@ export function CommandSecurityTraining({
       await supabase.from('profiles').update(profPatch).eq('id', target.id);
     }
 
-    setFeedback({ type: 'ok', text: `Постановление ИСБ в отношении (${target.callsign}) зарегистрировано.` });
+    setFeedback({
+      type: 'ok',
+      text: `Постановление ИСБ в отношении (${target.callsign}) зарегистрировано.`,
+    });
     setAsbNarrative('');
     await refreshAll();
     setBusy(false);
@@ -178,6 +188,35 @@ export function CommandSecurityTraining({
       .update({ is_active: false, title: `${rec.title} [${newLabel}]` })
       .eq('id', rec.id);
     setFeedback({ type: 'ok', text: `Статус взыскания изменён на «${newLabel}».` });
+    await refreshAll();
+    setBusy(false);
+  };
+
+  const handleResolveComplaint = async (
+    c: Record<string, any>,
+    verdictStatus: 'approved' | 'rejected'
+  ) => {
+    setBusy(true);
+    const supabase = createClient();
+    const note =
+      (complaintNotes[c.id] || '').trim() ||
+      (verdictStatus === 'approved' ? 'Удовлетворено ИСБ' : 'Отклонено ИСБ');
+
+    await supabase
+      .from('isb_complaints')
+      .update({
+        status: verdictStatus,
+        resolution_note: note,
+      })
+      .eq('id', c.id);
+
+    setFeedback({
+      type: 'ok',
+      text:
+        verdictStatus === 'approved'
+          ? 'Заявление/апелляция ИСБ удовлетворены, тикет закрыт.'
+          : 'Заявление/апелляция ИСБ отклонены, тикет закрыт.',
+    });
     await refreshAll();
     setBusy(false);
   };
@@ -310,10 +349,10 @@ export function CommandSecurityTraining({
                 onChange={(e) => setAsbTargetId(e.target.value)}
                 className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2.5 text-sm text-[#F2F2F2]"
               >
-                {activeRoster.map((p) => (
+                {profiles.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.department_code === 'ИСпК' && !isHighCommand
-                      ? '[ЗАКРЫТЫЙ КОНТУР // ИСпК]'
+                      ? '[ЗАКРЫТЫЙ КОНТУР // ИСПК]'
                       : `${p.callsign || 'Боец'} (${p.department_code || '—'})`}
                   </option>
                 ))}
@@ -325,7 +364,9 @@ export function CommandSecurityTraining({
                 className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2.5 text-sm text-[#DFC07A]"
               >
                 {DU_ARTICLES.map((art) => (
-                  <option key={art} value={art}>{art}</option>
+                  <option key={art} value={art}>
+                    {art}
+                  </option>
                 ))}
               </select>
 
@@ -346,7 +387,9 @@ export function CommandSecurityTraining({
                   className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
                 >
                   {WORKOFF_OPTIONS.map((w) => (
-                    <option key={w} value={w}>{w}</option>
+                    <option key={w} value={w}>
+                      {w}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -417,25 +460,76 @@ export function CommandSecurityTraining({
         )}
 
         {asbSubTab === 'complaints' && (
-          <div className="space-y-2.5">
+          <div className="space-y-3">
             {complaintsList.length === 0 ? (
               <TacticalCard className="p-6 text-center font-mono text-xs text-[#8E929B]">
                 ПОСТУПИВШИХ ЖАЛОБ И АПЕЛЛЯЦИЙ НЕТ
               </TacticalCard>
             ) : (
-              complaintsList.map((c) => (
-                <TacticalCard key={c.id} className="p-4 space-y-2">
-                  <div className="font-mono text-[10px] text-[#F39C12] uppercase">
-                    {c.complaint_type === 'appeal' ? 'АПЕЛЛЯЦИЯ (48 Ч)' : 'ЖАЛОБА В ИСБ'} • {c.du_article || ''}
-                  </div>
-                  <p className="text-xs text-[#F2F2F2]">{c.description}</p>
-                  {c.evidence_url && (
-                    <div className="font-mono text-[10px] text-[#C5A059] break-all">
-                      Доказательства: {c.evidence_url}
+              complaintsList.map((c) => {
+                const isOpen = c.status === 'pending' || c.status === 'open';
+                return (
+                  <TacticalCard key={c.id} className="p-4 space-y-2.5">
+                    <div className="flex items-center justify-between font-mono text-[10px] text-[#F39C12] uppercase">
+                      <span>
+                        {c.complaint_type === 'appeal' ? 'АПЕЛЛЯЦИЯ (48 Ч)' : 'ЖАЛОБА В ИСБ'} •{' '}
+                        {c.du_article || ''}
+                      </span>
+                      <span className="text-[#8E929B]">{c.status}</span>
                     </div>
-                  )}
-                </TacticalCard>
-              ))
+                    <p className="text-xs text-[#F2F2F2]">{c.description}</p>
+                    {c.evidence_url && (
+                      <div className="font-mono text-[10px] text-[#C5A059] break-all">
+                        Доказательства: {c.evidence_url}
+                      </div>
+                    )}
+
+                    <TicketChatBox
+                      table="isb_complaints"
+                      recordId={c.id}
+                      initialMessages={c.messages}
+                      isClosed={!isOpen}
+                      profile={activeActor}
+                      roleLabel="ИНСПЕКТОР ИСБ"
+                      title="ТИКЕТ-ЧАТ ИСБ (ПРОВЕРКА / ОПРОС)"
+                    />
+
+                    {isOpen && (
+                      <div className="space-y-2 pt-1 border-t border-white/10">
+                        <input
+                          type="text"
+                          value={complaintNotes[c.id] || ''}
+                          onChange={(e) =>
+                            setComplaintNotes((prev) => ({ ...prev, [c.id]: e.target.value }))
+                          }
+                          placeholder="Резолюция инспектора ИСБ (причина решения)..."
+                          className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-1.5 text-xs text-[#F2F2F2]"
+                        />
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleResolveComplaint(c, 'approved')}
+                            className="flex items-center justify-center gap-1 rounded-[4px] bg-[#2ECC71] py-1.5 font-mono text-[10px] font-bold uppercase text-[#121316]"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            УДОВЛЕТВОРИТЬ
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleResolveComplaint(c, 'rejected')}
+                            className="flex items-center justify-center gap-1 rounded-[4px] border border-[#E74C3C]/50 py-1.5 font-mono text-[10px] font-bold uppercase text-[#E74C3C]"
+                          >
+                            <XCircle className="h-3.5 w-3.5" />
+                            ОТКЛОНИТЬ
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </TacticalCard>
+                );
+              })
             )}
           </div>
         )}
@@ -484,7 +578,7 @@ export function CommandSecurityTraining({
                 onChange={(e) => setAsiCadetId(e.target.value)}
                 className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2.5 text-sm text-[#F2F2F2]"
               >
-                {activeRoster.map((p) => (
+                {profiles.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.callsign || p.discord_username || 'Курсант'} (ранг {p.rank_id ?? 0})
                   </option>
@@ -533,7 +627,9 @@ export function CommandSecurityTraining({
                   className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
                 >
                   {VUS_12_CATALOG.map((v) => (
-                    <option key={v} value={v}>{v}</option>
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
                   ))}
                 </select>
               </div>
