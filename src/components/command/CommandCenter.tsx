@@ -90,8 +90,11 @@ export function CommandCenter({
     activeActor.department_code === 'ИСИ' ||
     activeActor.attached_service === 'ИСИ';
 
+  // Исключаем уволенных (dismissed) и заблокированных (blacklisted) из всех списков сайта
   const assignableRoster = useMemo(() => {
-    return profiles.filter((p) => p.onboarding_status !== 'blacklisted');
+    return profiles.filter(
+      (p) => p.onboarding_status !== 'blacklisted' && p.onboarding_status !== 'dismissed'
+    );
   }, [profiles]);
 
   const activeRoster = useMemo(() => {
@@ -131,9 +134,9 @@ export function CommandCenter({
   const [editStatus, setEditStatus] = useState(selectedSoldier?.onboarding_status || 'active_duty');
   const [editIsVrio, setEditIsVrio] = useState<boolean>(Boolean(selectedSoldier?.is_vrio));
 
-  const handleSelectSoldier = (id: string) => {
+  const handleSelectSoldier = (id: string, sourceList: Record<string, any>[] = assignableRoster) => {
     setSelectedSoldierId(id);
-    const s = assignableRoster.find((p) => p.id === id);
+    const s = sourceList.find((p) => p.id === id);
     if (!s) return;
     const dept = s.department_code || 'ИСК';
     const roles = DEPT_ROLES_CATALOG[dept] || ['Военнослужащий'];
@@ -205,6 +208,7 @@ export function CommandCenter({
     if (discRes.data) setDisciplinaryList(discRes.data);
     if (compRes.data) setComplaintsList(compRes.data);
     if (alertRes.data) setActiveAlertObj(alertRes.data);
+    return profList;
   };
 
   const handleSavePersonnelOrder = async (e: React.FormEvent) => {
@@ -285,17 +289,29 @@ export function CommandCenter({
         });
       }
 
+      const freshProfiles = await refreshAll();
+      if (isSeparated) {
+        const nextRemaining = freshProfiles.filter(
+          (p: any) =>
+            p.id !== selectedSoldier.id &&
+            p.onboarding_status !== 'blacklisted' &&
+            p.onboarding_status !== 'dismissed'
+        );
+        if (nextRemaining[0]) {
+          handleSelectSoldier(nextRemaining[0].id, nextRemaining);
+        }
+      }
+
       setFeedback({
         type: 'ok',
         text: isBan
           ? `Военнослужащий ${editCallsign} исключён и занесён в Реестр ЧС Блока.`
           : isDismissed
-          ? `Военнослужащий ${editCallsign} уволен из действующего штата.`
+          ? `Военнослужащий ${editCallsign} уволен и удалён из списков сайта.`
           : `Кадровый приказ утверждён: ${editCallsign} (${finalBadge}) • ${finalDept} • ${finalPos}${
               finalSecPos ? ` + [Доп.: ${finalSecPos}]` : ''
             }.`,
       });
-      await refreshAll();
     }
     setBusy(false);
   };
