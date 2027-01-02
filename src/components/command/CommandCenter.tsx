@@ -90,7 +90,6 @@ export function CommandCenter({
     activeActor.department_code === 'ИСИ' ||
     activeActor.attached_service === 'ИСИ';
 
-  // Исключаем уволенных (dismissed) и заблокированных (blacklisted) из всех списков сайта
   const assignableRoster = useMemo(() => {
     return profiles.filter(
       (p) => p.onboarding_status !== 'blacklisted' && p.onboarding_status !== 'dismissed'
@@ -177,7 +176,7 @@ export function CommandCenter({
     }
   };
 
-  const refreshAll = async () => {
+  const refreshAll = async (): Promise<void> => {
     const supabase = createClient();
     const [profRes, appRes, repRes, discRes, compRes, alertRes] = await Promise.all([
       supabase.from('profiles').select('*').order('rank_id', { ascending: false }),
@@ -208,7 +207,6 @@ export function CommandCenter({
     if (discRes.data) setDisciplinaryList(discRes.data);
     if (compRes.data) setComplaintsList(compRes.data);
     if (alertRes.data) setActiveAlertObj(alertRes.data);
-    return profList;
   };
 
   const handleSavePersonnelOrder = async (e: React.FormEvent) => {
@@ -289,9 +287,8 @@ export function CommandCenter({
         });
       }
 
-      const freshProfiles = await refreshAll();
       if (isSeparated) {
-        const nextRemaining = freshProfiles.filter(
+        const nextRemaining = profiles.filter(
           (p: any) =>
             p.id !== selectedSoldier.id &&
             p.onboarding_status !== 'blacklisted' &&
@@ -301,6 +298,8 @@ export function CommandCenter({
           handleSelectSoldier(nextRemaining[0].id, nextRemaining);
         }
       }
+
+      await refreshAll();
 
       setFeedback({
         type: 'ok',
