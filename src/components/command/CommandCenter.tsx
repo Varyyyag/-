@@ -1133,6 +1133,9 @@ export function CommandCenter({
           disciplinaryList={disciplinaryList}
           complaintsList={complaintsList}
           activeAlertObj={activeAlertObj}
+          isHighCommand={isHighCommand}
+          canAccessAsb={canAccessAsb}
+          canAccessAsi={canAccessAsi}
           busy={busy}
           setBusy={setBusy}
           setFeedback={setFeedback}
