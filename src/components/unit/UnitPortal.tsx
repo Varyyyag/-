@@ -12,11 +12,6 @@ import {
   Clock,
   Lock,
   ShieldAlert,
-  Copy,
-  Check,
-  ExternalLink,
-  Plus,
-  Trash2,
   Activity,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -24,6 +19,7 @@ import { TacticalCard } from '@/components/ui/TacticalCard';
 import { SpecialUnitModules } from '@/components/unit/SpecialUnitModules';
 import { IsiTicketsPanel } from '@/components/unit/IsiTicketsPanel';
 import { TicketChatBox } from '@/components/ui/TicketChatBox';
+import { UnitHandbookTab } from '@/components/unit/UnitHandbookTab';
 import { buildUnitLiveStatus } from '@/lib/summaryEngine';
 
 interface UnitPortalProps {
@@ -76,9 +72,9 @@ const UNIT_DETAILS: Record<string, UnitConfig> = {
       },
     ],
     docs: [
+      { title: 'Внутреннее положение Сухопутного корпуса', code: 'ИСК-П №001', desc: 'Регламент деятельности ИСК, порядок комплектования и боевой регламент.' },
       { title: 'Табель ОШС Сухопутного корпуса', code: 'ИСК-Т №001', desc: 'Штатная структура 15-го ОМСП, 10-го ОТП и 20-й ОАП.' },
       { title: 'Табель МТО Сухопутного корпуса', code: 'ИСК-Т №002', desc: 'Стандарты обмундирования, вооружения и техники подразделений ИСК.' },
-      { title: 'Учебные программы и пособия ИСК', code: '[СЕКРЕТНО]', desc: 'Закрытая методическая база тактики наземного боя для состава ИСК.' },
     ],
   },
   ИВК: {
@@ -104,9 +100,9 @@ const UNIT_DETAILS: Record<string, UnitConfig> = {
       },
     ],
     docs: [
+      { title: 'Внутреннее положение Воздушного корпуса', code: 'ИВК-П №001', desc: 'Регламент деятельности ИВК, правила эксплуатации авиатехники и радиообмена.' },
       { title: 'Табель ОШС Воздушного корпуса', code: 'ИВК-Т №001', desc: 'Штатная структура 7-го ОИП, 4-го ОВП и 10-й ОВТАП.' },
       { title: 'Табель МТО Воздушного корпуса', code: 'ИВК-Т №002', desc: 'Стандарты лётного снаряжения и авиатехники ИВК.' },
-      { title: 'Профильный регламент регулирования (УВД)', code: 'ИВК-Р №001', desc: '11 штатных визуальных сигналов наземного и палубного регулировщика.' },
     ],
   },
   ИСпК: {
@@ -122,7 +118,7 @@ const UNIT_DETAILS: Record<string, UnitConfig> = {
         title: 'Отдел агентурных операций «Тьма» (ОАО)',
         mainRoles: 'Агент ОАО',
         extraRoles: 'Командир',
-        desc: 'Внешняя и внунняя агентурная разведка, вербовка и выявление угроз Блоку.',
+        desc: 'Внешняя и внутренняя агентурная разведка, вербовка и выявление угроз Блоку.',
       },
       {
         title: 'Отдел психологических операций «Культ» (ОПО)',
@@ -132,9 +128,8 @@ const UNIT_DETAILS: Record<string, UnitConfig> = {
       },
     ],
     docs: [
-      { title: 'Положение Имперского специального корпуса', code: 'ИСпК-П №001', desc: 'Закрытый правовой статус и режим секретности корпуса.' },
+      { title: 'Внутреннее положение Специального корпуса', code: 'ИСпК-П №001', desc: 'Закрытый правовой статус, порядок легендирования и режим секретности ИСпК.' },
       { title: 'Табели ОШС и МТО Специального корпуса', code: 'ИСпК-Т №001 / №002', desc: 'Закрытые нормативы штата и маскировочного оснащения.' },
-      { title: 'Профильные регламенты ОАО и ОПО', code: '[СОВ. СЕКРЕТНО]', desc: 'Регламенты агентурной работы, конспирации и проведения ИПсО.' },
     ],
   },
   ИСБ: {
@@ -160,9 +155,9 @@ const UNIT_DETAILS: Record<string, UnitConfig> = {
       },
     ],
     docs: [
-      { title: 'Регламент АСБ (Терминал безопасности)', code: 'ИСБ-Р №001', desc: 'Порядок работы ОВП/ОВК в терминале АСБ (сотрудникам ОПС доступ запрещён).' },
-      { title: 'Сводный список ведомостей МТО', code: 'ИСБ-МТО', desc: 'Ведомости МТО ИСК, ИВК и ИСИ (экипировка ИСпК и ОВК надзору ОВП не подлежит).' },
-      { title: 'Протокол режима РПИИ (ОПС)', code: 'ИСБ-РПИИ', desc: 'Порядок действий и шаблоны оповещений на российских серверах.' },
+      { title: 'Внутреннее положение Службы безопасности', code: 'ИСБ-П №001', desc: 'Правовой статус ИСБ, ревизионный контроль (14 сут.) и регламент РПИИ.' },
+      { title: 'Регламент АСБ (Терминал безопасности)', code: 'ИСБ-РАСБ №001', desc: 'Порядок ведения дел ОВП и оперативного учёта ОВК.' },
+      { title: 'Табели ОШС и МТО Службы безопасности', code: 'ИСБ-Т №001 / №002', desc: 'Штатные лимиты отделов ОВК, ОВП, ОПС и ведомости экипировки.' },
     ],
   },
   ИСИ: {
@@ -182,9 +177,9 @@ const UNIT_DETAILS: Record<string, UnitConfig> = {
       },
     ],
     docs: [
-      { title: 'Факультет «КМБ» (3 этапа)', code: 'ИСИ-КМБ', desc: 'Адаптация (3–4 пальца), профильная ВУС и экзамен (порог 80% + поединок).' },
-      { title: 'Факультет «КУС» (3 этапа)', code: 'ИСИ-КУС', desc: 'Блиц-опрос 20 вопросов (порог 90%), командный практикум (>50% л/с) и стресс-тест.' },
-      { title: 'Факультет «КПС» (2 этапа)', code: 'ИСИ-КПС', desc: 'Блиц-опрос 10 вопросов (порог 80%) и полигонный зачёт на новую ВУС.' },
+      { title: 'Внутреннее положение Службы инструктирования', code: 'ИСИ-П №001', desc: 'Регламент ИСИ, образовательные программы КМБ/КПС/КУС и правила аттестации.' },
+      { title: 'Регламент АСИ (Терминал инструктирования)', code: 'ИСИ-РАСИ №001', desc: 'Порядок оформления протоколов ООКС и учёта занятий ООЛС.' },
+      { title: 'Табели ОШС и МТО Службы инструктирования', code: 'ИСИ-Т №001 / №002', desc: 'Штатные лимиты инструкторов и комплекты снаряжения.' },
     ],
   },
   ИСО: {
@@ -204,8 +199,8 @@ const UNIT_DETAILS: Record<string, UnitConfig> = {
       },
     ],
     docs: [
-      { title: 'Табель ОШС Службы обеспечения', code: 'ИСО-Т №001', desc: 'Лимиты отделов ОКО и ОИО и порядок прикомандированного учёта в АСУ.' },
-      { title: 'Регламент вербовки и критерии отбора ОКО', code: 'ИСО-ОКО', desc: '6 шагов поиска кандидатов на PVE/PVP серверах и правила первичного допуска.' },
+      { title: 'Внутреннее положение Службы обеспечения', code: 'ИСО-П №001', desc: 'Регламент работы ОКО и ОИО, критерии отбора и правила медиаполитики.' },
+      { title: 'Табели ОШС и МТО Службы обеспечения', code: 'ИСО-Т №001 / №002', desc: 'Лимиты отделов ОКО/ОИО и табельное оснащение сотрудников.' },
     ],
   },
   ИГШ: {
@@ -219,8 +214,8 @@ const UNIT_DETAILS: Record<string, UnitConfig> = {
       },
     ],
     docs: [
-      { title: 'Статус Командующего / Начальника', code: 'ИГШ-У №001', desc: 'Исключение из линейного штата и право использования формы/техники любого подразделения своего соединения.' },
-      { title: 'Система командировок между соединениями', code: 'ИГШ-К №001', desc: 'Порядок согласования служебной записки и временного перевода группы или бойца.' },
+      { title: 'Внутреннее положение Генерального штаба', code: 'ИГШ-П №001', desc: 'Состав ИГШ, вывод из линейного штата, регламент служебных записок и тревог.' },
+      { title: 'Регламент АСУ 4.0', code: 'ИГШ-РАСУ №001', desc: 'Правила ведения кадрового реестра, штатного строя и сводки 8-го ОТО.' },
     ],
   },
 };
@@ -263,14 +258,8 @@ export function UnitPortal({
   const [innerTab, setInnerTab] = useState<'roster' | 'reports' | 'handbook'>('roster');
   const [reports, setReports] = useState(initialReports);
   const [unitDocs, setUnitDocs] = useState(initialUnitDocs);
-  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-
-  const [newDocCode, setNewDocCode] = useState('');
-  const [newDocTitle, setNewDocTitle] = useState('');
-  const [newDocUrl, setNewDocUrl] = useState('');
-  const [newDocDesc, setNewDocDesc] = useState('');
 
   const unitMeta = ALL_UNITS.find((u) => u.code === selectedUnit) || ALL_UNITS[1];
   const unitData = UNIT_DETAILS[selectedUnit] || UNIT_DETAILS['ИСК'];
@@ -306,40 +295,6 @@ export function UnitPortal({
     const nextDetails = UNIT_DETAILS[code];
     setTargetSubunit(nextDetails?.subunits[0]?.title || '');
     setFromSubunit(nextDetails?.subunits[0]?.title || '');
-  };
-
-  const handleAddUnitDoc = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newDocTitle.trim()) return;
-    setBusy(true);
-    const supabase = createClient();
-    const { data, error } = await supabase
-      .from('unit_docs')
-      .insert({
-        dept_code: selectedUnit,
-        code: newDocCode.trim() || selectedUnit + '-Д',
-        title: newDocTitle.trim(),
-        doc_url: newDocUrl.trim() || null,
-        description: newDocDesc.trim() || null,
-      })
-      .select()
-      .single();
-
-    if (!error && data) {
-      setUnitDocs((prev) => [data, ...prev]);
-      setNewDocCode('');
-      setNewDocTitle('');
-      setNewDocUrl('');
-      setNewDocDesc('');
-      setMsg('Документ / ссылка добавлены в базу знаний соединения.');
-    }
-    setBusy(false);
-  };
-
-  const handleDeleteUnitDoc = async (docId: string) => {
-    const supabase = createClient();
-    await supabase.from('unit_docs').delete().eq('id', docId);
-    setUnitDocs((prev) => prev.filter((d) => d.id !== docId));
   };
 
   const handleSendUnitReport = async (e: React.FormEvent) => {
@@ -407,12 +362,6 @@ export function UnitPortal({
     );
   };
 
-  const copyTemplate = (text: string, idx: number) => {
-    navigator.clipboard.writeText(text);
-    setCopiedIdx(idx);
-    setTimeout(() => setCopiedIdx(null), 2000);
-  };
-
   if (allowedCodes.length === 0) {
     return (
       <TacticalCard className="p-6 text-center space-y-2">
@@ -450,7 +399,6 @@ export function UnitPortal({
         </div>
       )}
 
-      {/* ШАПКА КОНТУРА И ОПЕРАТИВНЫЙ СТАТУС СОЕДИНЕНИЯ */}
       <TacticalCard className="p-5 sm:p-6 space-y-4">
         <div className="flex items-center justify-between gap-3 border-b border-[#C5A059]/20 pb-4">
           <div className="flex items-center gap-3">
@@ -475,7 +423,6 @@ export function UnitPortal({
           </span>
         </div>
 
-        {/* ЖИВАЯ СВОДКА СОЕДИНЕНИЯ */}
         <div className="rounded-[4px] border border-[#C5A059]/20 bg-[#121316] p-3.5 space-y-3">
           <div className="flex items-center justify-between font-mono text-[10px] uppercase">
             <span className="flex items-center gap-1.5 text-[#C5A059] font-bold">
@@ -572,7 +519,6 @@ export function UnitPortal({
 
       {innerTab === 'roster' && (
         <div className="space-y-4">
-          {/* ТАКТИЧЕСКИЕ ЕДИНИЦЫ СОЕДИНЕНИЯ (ДЛЯ ИСК / ИВК / ИСПК) */}
           {liveStatus.slots.length > 0 && (
             <div className="space-y-2.5">
               <div className="font-mono text-xs uppercase text-[#C5A059]">
@@ -872,183 +818,17 @@ export function UnitPortal({
       )}
 
       {innerTab === 'handbook' && (
-        <div className="space-y-4">
-          {isUnitCommander && (
-            <TacticalCard className="p-4 sm:p-5 border-[#C5A059]/40 space-y-3">
-              <div className="font-mono text-xs font-bold uppercase text-[#C5A059]">
-                ПРИКРЕПИТЬ ДОКУМЕНТ / ССЫЛКУ В БАЗУ ЗНАНИЙ ({selectedUnit})
-              </div>
-              <form onSubmit={handleAddUnitDoc} className="space-y-2.5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <input
-                    type="text"
-                    value={newDocCode}
-                    onChange={(e) => setNewDocCode(e.target.value)}
-                    placeholder={'Шифр (напр. ' + selectedUnit + '-Т №001 или [СЕКРЕТНО])'}
-                    className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
-                  />
-                  <input
-                    type="text"
-                    required
-                    value={newDocTitle}
-                    onChange={(e) => setNewDocTitle(e.target.value)}
-                    placeholder="Название файла / табеля *"
-                    className="rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
-                  />
-                </div>
-                <input
-                  type="url"
-                  value={newDocUrl}
-                  onChange={(e) => setNewDocUrl(e.target.value)}
-                  placeholder="Прямая ссылка (https://google.com...)"
-                  className="w-full rounded-[4px] border border-[#C5A059]/35 bg-[#121316] px-3 py-2 text-xs text-[#DFC07A]"
-                />
-                <input
-                  type="text"
-                  value={newDocDesc}
-                  onChange={(e) => setNewDocDesc(e.target.value)}
-                  placeholder="Краткое пояснение (необязательно)"
-                  className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-xs text-[#F2F2F2]"
-                />
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="w-full flex items-center justify-center gap-1.5 rounded-[4px] bg-imperial-gold-grad py-2 font-mono text-xs font-bold uppercase text-[#121316]"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>ДОБАВИТЬ ССЫЛКУ В {selectedUnit}</span>
-                </button>
-              </form>
-            </TacticalCard>
-          )}
-
-          {currentUnitCustomDocs.length > 0 && (
-            <div className="space-y-2.5">
-              <div className="font-mono text-xs uppercase text-[#DFC07A]">
-                ПРИКРЕПЛЁННЫЕ ФАЙЛЫ И ДОКУМЕНТЫ ({selectedUnit})
-              </div>
-              {currentUnitCustomDocs.map((d) => (
-                <TacticalCard key={d.id} className="p-4 space-y-2 border-[#C5A059]/30">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="font-mono text-[10px] text-[#C5A059]">
-                        {d.code} • ДСП // {selectedUnit}
-                      </div>
-                      <div className="text-sm font-bold text-[#F2F2F2]">{d.title}</div>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {d.doc_url && (
-                        <a
-                          href={d.doc_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center gap-1 rounded-[4px] border border-[#C5A059] bg-[#C5A059]/15 px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-[#DFC07A]"
-                        >
-                          <span>ОТКРЫТЬ ФАЙЛ</span>
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      )}
-                      {isUnitCommander && (
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteUnitDoc(d.id)}
-                          className="rounded-[4px] border border-[#E74C3C]/30 p-1 text-[#E74C3C]"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  {d.description && <p className="text-xs text-[#8E929B]">{d.description}</p>}
-                </TacticalCard>
-              ))}
-            </div>
-          )}
-
-          <div className="space-y-2.5">
-            <div className="font-mono text-xs uppercase text-[#C5A059]">
-              ВНУТРЕННИЕ ТАБЕЛИ И УЧЕБНЫЕ МАТЕРИАЛЫ ({selectedUnit})
-            </div>
-            {unitData.docs.map((d) => (
-              <TacticalCard key={d.title} className="p-4 space-y-1">
-                <div className="flex items-center justify-between font-mono text-[10px] text-[#C5A059]">
-                  <span>{d.code}</span>
-                  <span>ДСП // {selectedUnit}</span>
-                </div>
-                <div className="text-sm font-bold text-[#F2F2F2]">{d.title}</div>
-                <p className="text-xs text-[#8E929B]">{d.desc}</p>
-              </TacticalCard>
-            ))}
-          </div>
-
-          {selectedUnit === 'ИСБ' && (
-            <TacticalCard className="p-4 sm:p-5 space-y-3 border-[#C5A059]/35">
-              <div className="font-mono text-xs font-bold uppercase text-[#C5A059]">
-                ШАБЛОНЫ ОПОВЕЩЕНИЙ ОПС ПРИ РЕЖИМЕ РПИИ (НАЖМИТЕ ДЛЯ КОПИРОВАНИЯ)
-              </div>
-              <div className="space-y-2">
-                {RPII_TEMPLATES.map((tpl, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-start justify-between gap-3 rounded-[4px] bg-[#121316] p-3 border border-white/10 text-xs text-[#F2F2F2]"
-                  >
-                    <span>{tpl}</span>
-                    <button
-                      type="button"
-                      onClick={() => copyTemplate(tpl, idx)}
-                      className="shrink-0 rounded-[4px] border border-[#C5A059]/40 p-1.5 text-[#DFC07A]"
-                    >
-                      {copiedIdx === idx ? (
-                        <Check className="h-3.5 w-3.5 text-[#2ECC71]" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5" />
-                      )}
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </TacticalCard>
-          )}
-
-          {selectedUnit === 'ИСИ' && (
-            <TacticalCard className="p-4 sm:p-5 space-y-2.5 border-[#C5A059]/35">
-              <div className="font-mono text-xs font-bold uppercase text-[#C5A059]">
-                ЕДИНЫЙ АРХИВ УЧЕБНЫХ СЕРТИФИКАТОВ АСИ ({certificates.length})
-              </div>
-              {certificates.length === 0 ? (
-                <p className="text-xs text-[#8E929B]">Выпущенных сертификатов АСИ пока нет.</p>
-              ) : (
-                certificates.slice(0, 15).map((c) => {
-                  const student = allProfiles.find((p) => p.id === c.profile_id);
-                  return (
-                    <div
-                      key={c.id}
-                      className="flex items-center justify-between rounded-[4px] bg-[#121316] px-3 py-2 text-xs"
-                    >
-                      <span className="text-[#F2F2F2]">
-                        {student?.callsign || 'Курсант'} —{' '}
-                        <strong className="text-[#DFC07A]">{c.title}</strong>
-                      </span>
-                      <span className="font-mono text-[10px] text-[#2ECC71]">АСИ-АРХИВ</span>
-                    </div>
-                  );
-                })
-              )}
-            </TacticalCard>
-          )}
-
-          {selectedUnit === 'ИСО' && (
-            <TacticalCard className="p-4 sm:p-5 space-y-2 border-[#C5A059]/35 text-xs text-[#8E929B]">
-              <div className="font-mono text-xs font-bold uppercase text-[#C5A059]">
-                КРИТЕРИИ ПЕРВИЧНОГО ОТБОРА КАНДИДАТОВ (ОКО ИСО)
-              </div>
-              <p>• Возраст от 16 лет; гражданство России / Беларуси; отсутствие в сторонних кланах Harekat 2.</p>
-              <p>
-                • Вербовка проводится на PVE/PVP серверах по 6-этапному регламенту ОКО (запрещено принимать кандидатов, которые сами вышли на связь без рекрутинга).
-              </p>
-            </TacticalCard>
-          )}
-        </div>
+        <UnitHandbookTab
+          selectedUnit={selectedUnit}
+          isUnitCommander={isUnitCommander}
+          defaultDocs={unitData.docs}
+          customDocs={currentUnitCustomDocs}
+          certificates={certificates}
+          allProfiles={allProfiles}
+          rpiiTemplates={RPII_TEMPLATES}
+          onCustomDocsChange={setUnitDocs}
+          onMessage={setMsg}
+        />
       )}
 
       {(selectedUnit === 'ИСпК' || selectedUnit === 'ИГШ') && (
