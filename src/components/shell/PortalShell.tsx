@@ -16,6 +16,7 @@ import {
   Radio,
   Database,
   Building2,
+  RefreshCw,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { createClient } from '@/lib/supabase/client';
@@ -40,11 +41,21 @@ export function PortalShell({
   const pathname = usePathname();
   const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const badges = usePendingBadges(profile, hasCommandAccess, pathname);
 
   const isAlertActive =
     alertStatus?.alert_mode && alertStatus.alert_mode !== 'ПОВСЕДНЕВНЫЙ';
+
+  const handleRefreshPortal = () => {
+    if (isRefreshing) return;
+    setIsRefreshing(true);
+    router.refresh();
+    setTimeout(() => {
+      window.location.reload();
+    }, 350);
+  };
 
   const navItems = [
     {
@@ -130,18 +141,33 @@ export function PortalShell({
     <div className="min-h-screen flex flex-col md:flex-row">
       {/* ДЕСКТОП И ПЛАНШЕТ (≥768px): МОНОЛИТНАЯ ЛЕВАЯ БОКОВАЯ ПАНЕЛЬ (260px) */}
       <aside className="hidden md:flex md:w-[260px] md:shrink-0 md:flex-col md:fixed md:inset-y-0 border-r border-[#C5A059]/20 bg-[#181A1F] z-30">
-        <div className="flex items-center gap-3 border-b border-[#C5A059]/20 px-5 py-4">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[4px] border border-[#C5A059]/40 bg-[#121316]">
-            <Shield className="h-5 w-5 text-[#C5A059]" strokeWidth={1.5} />
-          </div>
-          <div>
-            <div className="text-xs font-bold uppercase tracking-[0.16em] text-[#F2F2F2]">
-              АСС СКИПЕТР
+        <div className="flex items-center justify-between gap-2 border-b border-[#C5A059]/20 px-4 py-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[4px] border border-[#C5A059]/40 bg-[#121316]">
+              <Shield className="h-5 w-5 text-[#C5A059]" strokeWidth={1.5} />
             </div>
-            <div className="font-mono text-[10px] tracking-widest text-[#C5A059]">
-              8-ОТО // ИМПЕРСКИЙ БЛОК
+            <div className="min-w-0">
+              <div className="text-xs font-bold uppercase tracking-[0.16em] text-[#F2F2F2] truncate">
+                АСС СКИПЕТР
+              </div>
+              <div className="font-mono text-[10px] tracking-widest text-[#C5A059] truncate">
+                8-ОТО // ИМПЕРСКИЙ БЛОК
+              </div>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={handleRefreshPortal}
+            title="Обновить данные портала"
+            aria-label="Обновить данные портала"
+            className="shrink-0 rounded-[4px] border border-[#C5A059]/25 bg-[#121316] p-2 text-[#C5A059] hover:border-[#C5A059] active:scale-[0.95] transition-colors"
+          >
+            <RefreshCw
+              className={clsx('h-3.5 w-3.5', isRefreshing && 'animate-spin')}
+              strokeWidth={1.75}
+            />
+          </button>
         </div>
 
         <div className="border-b border-[#C5A059]/20 p-4">
@@ -269,17 +295,31 @@ export function PortalShell({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setDrawerOpen(true)}
-          aria-label="Открыть штабное меню"
-          className="relative rounded-[4px] border border-[#C5A059]/25 bg-[#1E2128] p-2 text-[#F2F2F2] active:scale-[0.96]"
-        >
-          <Menu className="h-4 w-4 text-[#C5A059]" strokeWidth={1.5} />
-          {totalAlerts > 0 && (
-            <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-[#E74C3C] ring-2 ring-[#181A1F] animate-pulse" />
-          )}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleRefreshPortal}
+            aria-label="Обновить данные портала"
+            className="rounded-[4px] border border-[#C5A059]/25 bg-[#1E2128] p-2 text-[#C5A059] active:scale-[0.95] transition-transform"
+          >
+            <RefreshCw
+              className={clsx('h-4 w-4 text-[#C5A059]', isRefreshing && 'animate-spin')}
+              strokeWidth={1.75}
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            aria-label="Открыть штабное меню"
+            className="relative rounded-[4px] border border-[#C5A059]/25 bg-[#1E2128] p-2 text-[#F2F2F2] active:scale-[0.96]"
+          >
+            <Menu className="h-4 w-4 text-[#C5A059]" strokeWidth={1.5} />
+            {totalAlerts > 0 && (
+              <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-[#E74C3C] ring-2 ring-[#181A1F] animate-pulse" />
+            )}
+          </button>
+        </div>
       </header>
 
       {/* МОБИЛЬНАЯ ВЫЕЗЖАЮЩАЯ БОКОВАЯ ШТОРКА (DRAWER) */}
