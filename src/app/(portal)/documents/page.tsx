@@ -84,15 +84,36 @@ export default function DocumentsPage() {
 
       if (!active) return;
 
+      const profilesList = allProfRes.data || [];
+      const manualBlacklist = blRes.data || [];
+
+      const bannedProfiles = profilesList
+        .filter((p: any) => p.onboarding_status === 'blacklisted')
+        .filter(
+          (p: any) =>
+            !manualBlacklist.some(
+              (b: any) => b.discord_id && p.discord_id && String(b.discord_id) === String(p.discord_id)
+            )
+        )
+        .map((p: any) => ({
+          id: `prof_${p.id}`,
+          profile_id: p.id,
+          discord_id: p.discord_id || '—',
+          callsign: p.callsign || p.discord_username || 'Нарушитель',
+          target_name: p.callsign || p.discord_username || 'Нарушитель',
+          reason: 'Исключён в ЧС приказом АСУ ИГШ',
+          created_at: p.created_at,
+        }));
+
       setProfile(prof || null);
-      setAllProfiles(allProfRes.data || []);
+      setAllProfiles(profilesList);
       setRecruitment(recRes.data || []);
       setDocs(docsRes.data || []);
       setKbo(kboRes.data || []);
       setAllies(alliesRes.data || []);
       setBanned(bannedRes.data || []);
       setAgreements(agrRes.data || []);
-      setBlacklist(blRes.data || []);
+      setBlacklist([...manualBlacklist, ...bannedProfiles]);
       setMyReports(repRes.data || []);
       setMyComplaints(compRes.data || []);
       setMyActivePenalties(penRes.data || []);
