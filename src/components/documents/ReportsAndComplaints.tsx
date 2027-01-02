@@ -5,9 +5,8 @@ import {
   FileSignature,
   Scale,
   Send,
-  BookOpen,
-  Clock,
   CheckCircle2,
+  Clock,
   XCircle,
   AlertTriangle,
 } from 'lucide-react';
@@ -17,212 +16,97 @@ import { TicketChatBox } from '@/components/ui/TicketChatBox';
 
 interface ReportsAndComplaintsProps {
   profile: Record<string, any>;
-  allProfiles: Record<string, any>[];
   initialReports: Record<string, any>[];
   initialComplaints: Record<string, any>[];
-  myActivePenalties: Record<string, any>[];
 }
 
-const REPORT_TYPES = [
+const REPORT_TEMPLATES = [
   {
-    id: 'kps',
-    title: 'РАПОРТ (ОБУЧЕНИЕ КПС)',
-    subtitle: 'Рапорт на прохождение курсов для получения военно-учётных специальностей.',
+    type: 'РАПОРТ (ВСТУПЛЕНИЕ)',
+    desc: 'Рапорт на зачисление в штат соединения при наличии требуемой военно-учётной специальности.',
+    fields: ['Игровое ФИО', 'Игровой никнейм и позывной', 'Наличие необходимой ВУС', 'Желаемое соединение'],
   },
   {
-    id: 'kus',
-    title: 'РАПОРТ (ОБУЧЕНИЕ КУС)',
-    subtitle: 'Рапорт на прохождение курсов для получения статуса офицера.',
+    type: 'РАПОРТ (КОМАНДИРОВКА)',
+    desc: 'Рапорт на прикомандирование к ИСИ или ИСО по совместительству.',
+    fields: ['Игровое ФИО', 'Основное соединение и должность', 'Целевая служба (ИСИ / ИСО)', 'Причина прикомандирования'],
   },
   {
-    id: 'enlist',
-    title: 'РАПОРТ (ВСТУПЛЕНИЕ)',
-    subtitle: 'Рапорт на зачисление в штат соединения при наличии требуемой военно-учётной специальности.',
+    type: 'РАПОРТ (ОБУЧЕНИЕ КПС)',
+    desc: 'Рапорт на прохождение курсов для получения военно-учётных специальностей.',
+    fields: ['Игровое ФИО', 'Игровой никнейм и позывной', 'Причина подачи рапорта на ВУС'],
   },
   {
-    id: 'transfer',
-    title: 'РАПОРТ (ПЕРЕВОД)',
-    subtitle: 'Рапорт на перевод в штат другого соединения при наличии требуемой военно-учётной специальности.',
+    type: 'РАПОРТ (ОБУЧЕНИЕ КУС)',
+    desc: 'Рапорт на обучение офицерского состава (от Прапорщика, при отсутствии взысканий ИСБ).',
+    fields: ['Игровое ФИО', 'Игровой никнейм и позывной', 'Согласие командующего соединением'],
   },
   {
-    id: 'position',
-    title: 'РАПОРТ (ДОЛЖНОСТЬ)',
-    subtitle: 'Рапорт на рассмотрение кандидатуры на вакантную должность командующего или начальника соединением.',
+    type: 'РАПОРТ (ПЕРЕВОД)',
+    desc: 'Рапорт на перевод между соединениями Объединения.',
+    fields: ['Игровое ФИО', 'Текущее соединение', 'Целевое соединение', 'Согласие обоих командующих'],
   },
   {
-    id: 'leave',
-    title: 'РАПОРТ (ОТПУСК / НЕАКТИВ)',
-    subtitle: 'Уведомление командования об отсутствии на ежемесячном сборе или плановых операциях.',
+    type: 'РАПОРТ (ДОЛЖНОСТЬ)',
+    desc: 'Рапорт на назначение на вакантную штатную должность (для старших офицеров).',
+    fields: ['Игровое ФИО', 'Предлагаемая должность', 'Обоснование кандидатуры'],
   },
   {
-    id: 'workoff',
-    title: 'РАПОРТ (СДАЧА ОТРАБОТКИ ИСБ)',
-    subtitle: 'Отчёт о выполнении назначенной дисциплинарной отработки в течение 7 суток.',
+    type: 'РАПОРТ (ВЫХОД ИЗ БЛОКА)',
+    desc: 'Рапорт на почётное увольнение или демобилизацию.',
+    fields: ['Игровое ФИО', 'Позывной и жетон', 'Причина ухода из Объединения'],
   },
-];
-
-const KPS_9_VUS = [
-  'Пехотное подразделение (ИСК)',
-  'Танковое подразделение (ИСК)',
-  'Артиллерийское подразделение (ИСК)',
-  'Истребительное подразделение (ИВК)',
-  'Вертолетное подразделение (ИВК)',
-  'Транспортное подразделение (ИВК)',
-  'Пограничная служба (ИСБ)',
-  'Военная полиция (ИСБ)',
-  'Военная контрразведка (ИСБ)',
-];
-
-const ENLIST_5_DEPTS = [
-  'Имперский сухопутный корпус',
-  'Имперский воздушный корпус',
-  'Имперская служба безопасности',
-  'Имперская служба инструктирования',
-  'Имперская служба обеспечения',
-];
-
-const TRANSFER_4_DEPTS = [
-  'Имперский сухопутный корпус',
-  'Имперский воздушный корпус',
-  'Имперский специальный корпус',
-  'Имперская служба безопасности',
-];
-
-const DU_25_ARTICLES = [
-  'Ст. 1 — Нарушение субординации и игнор уставных маркеров',
-  'Ст. 2 — Неисполнение или оспаривание приказа',
-  'Ст. 3 — Оскорбление, хамство и нарушение этикета',
-  'Ст. 4 — Превышение должностных полномочий',
-  'Ст. 5 — Попустительство и сокрытие проступков',
-  'Ст. 6 — Нарушение регламента формы одежды (КБО/КПО)',
-  'Ст. 7 — Ношение неуставных знаков отличия и флагов',
-  'Ст. 8 — Самовольное занятие техники без допуска',
-  'Ст. 9 — Шпионаж, диверсии и слив закрытой информации',
-  'Ст. 10 — Нарушение режима секретности',
-  'Ст. 11 — Несанкционированное приглашение посторонних',
-  'Ст. 12 — Скрытое двойное кланство в Harekat 2',
-  'Ст. 13 — Флуд в радиоэфире и нарушение строя',
-  'Ст. 14 — Самовольный выход из игры или операции',
-  'Ст. 15 — Огонь по союзникам (Friendly Fire)',
-  'Ст. 16 — Систематическое уклонение от учений и сборов',
-  'Ст. 17 — Применение читов, макросов и уязвимостей',
-  'Ст. 18 — Нанесение репутационного урона в медиа',
-  'Ст. 19 — Разжигание конфликтов и попытки раскола',
-  'Ст. 20 — Халатность ИСО / ИСИ при отборе и аттестации',
-  'Ст. 21 — Игнорирование сигнала боевой тревоги (БТ)',
-  'Ст. 22 — Предоставление ложных сведений в личном деле',
-  'Ст. 23 — Уклонение от выполнения отработки в срок',
-  'Ст. 24 — Фальсификация доказательств в рапортах и жалобах',
-  'Ст. 25 — Нарушение 24-часового регламента ведения учёта',
 ];
 
 export function ReportsAndComplaints({
   profile,
-  allProfiles,
   initialReports,
   initialComplaints,
-  myActivePenalties,
 }: ReportsAndComplaintsProps) {
-  const [section, setSection] = useState<'reports' | 'isb'>('reports');
+  const [subMode, setSubMode] = useState<'reports' | 'isb'>('reports');
   const [reports, setReports] = useState(initialReports);
   const [complaints, setComplaints] = useState(initialComplaints);
-  const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  const defaultNickCallsign = [profile.discord_username, profile.callsign]
-    .filter(Boolean)
-    .join(' / ');
+  const [selectedReportType, setSelectedReportType] = useState(REPORT_TEMPLATES[0].type);
+  const [fieldValues, setFieldValues] = useState<Record<string, string>>({
+    'Игровое ФИО': profile.game_fio || '',
+    'Игровой никнейм и позывной': `${profile.discord_username || ''} / ${profile.callsign || ''}`.trim(),
+  });
 
-  const [repType, setRepType] = useState('kps');
-  const [gameFio, setGameFio] = useState(profile.game_fio || '');
-  const [nickAndCallsign, setNickAndCallsign] = useState(defaultNickCallsign);
-  const [reasonField, setReasonField] = useState('');
-  const [selectedVus, setSelectedVus] = useState(KPS_9_VUS[0]);
-  const [existingVusText, setExistingVusText] = useState(
-    Array.isArray(profile.vus_list) ? profile.vus_list.join(', ') : ''
-  );
-  const [enlistDept, setEnlistDept] = useState(ENLIST_5_DEPTS[0]);
-  const [transferFrom, setTransferFrom] = useState(TRANSFER_4_DEPTS[0]);
-  const [transferTo, setTransferTo] = useState(TRANSFER_4_DEPTS[1]);
-  const [qualitiesField, setQualitiesField] = useState('');
-  const [officerRecField, setOfficerRecField] = useState('');
-  const [realAgeField, setRealAgeField] = useState('');
-  const [leaveDates, setLeaveDates] = useState('');
+  const [complaintType, setComplaintType] = useState<'complaint' | 'appeal'>('complaint');
+  const [targetCallsign, setTargetCallsign] = useState('');
+  const [duArticle, setDuArticle] = useState('');
+  const [complaintDetails, setComplaintDetails] = useState('');
   const [evidenceLink, setEvidenceLink] = useState('');
 
-  const [isbMode, setIsbMode] = useState<'complaint' | 'appeal'>('complaint');
-  const [showReglament, setShowReglament] = useState<'none' | 'complaint' | 'appeal'>('none');
-  const [targetSoldierId, setTargetSoldierId] = useState(allProfiles[0]?.id || '');
-  const [duArticle, setDuArticle] = useState(DU_25_ARTICLES[0]);
-  const [selectedPenaltyId, setSelectedPenaltyId] = useState(myActivePenalties[0]?.id || '');
-  const [isbDesc, setIsbDesc] = useState('');
-  const [isbEvidence, setIsbEvidence] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  const isHighCommand =
-    Boolean(profile.is_cms_admin) ||
-    profile.department_code === 'ИГШ' ||
-    profile.department_code === 'ИСБ' ||
-    Number(profile.rank_id ?? 0) >= 9;
+  const activeTemplate =
+    REPORT_TEMPLATES.find((t) => t.type === selectedReportType) || REPORT_TEMPLATES[0];
 
-  const currentRepMeta = REPORT_TYPES.find((r) => r.id === repType) || REPORT_TYPES[0];
-
-  const handleReportSubmit = async (e: React.FormEvent) => {
+  const handleSubmitReport = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    setFeedback(null);
-
-    if (
-      repType === 'transfer' &&
-      transferTo === 'Имперский специальный корпус' &&
-      Number(profile.rank_id ?? 0) < 6
-    ) {
-      setFeedback({
-        type: 'err',
-        text: 'Перевод в Имперский специальный корпус (ИСПК) разрешён исключительно офицерам от звания Лейтенант (после окончания КУС).',
-      });
-      setBusy(false);
-      return;
-    }
-
-    const payload: Record<string, any> = {
-      'ИГРОВОЕ ФИО': gameFio.trim(),
-      'ИГРОВОЙ НИКНЕЙМ И ПОЗЫВНОЙ': nickAndCallsign.trim(),
-    };
-
-    if (repType === 'kps') {
-      payload['ПРИЧИНА ПОДАЧИ РАПОРТА НА ВУС'] = reasonField.trim();
-      payload['ЖЕЛАЕМАЯ ВУС'] = selectedVus;
-    } else if (repType === 'kus') {
-      payload['ПРИЧИНА ПОДАЧИ РАПОРТА НА СТАТУС ОФИЦЕРА'] = reasonField.trim();
-      payload['ЛИЧНЫЕ КАЧЕСТВА КАНДИДАТА ДЛЯ СТАТУСА ОФИЦЕРА'] = qualitiesField.trim();
-      payload['НАЛИЧИЕ РЕКОМЕНДАЦИИ ОТ ДЕЙСТВУЮЩЕГО ОФИЦЕРА'] = officerRecField.trim();
-    } else if (repType === 'enlist') {
-      payload['НАЛИЧИЕ НЕОБХОДИМОЙ ВУС'] = existingVusText.trim();
-      payload['ЖЕЛАЕМОЕ СОЕДИНЕНИЕ'] = enlistDept;
-    } else if (repType === 'transfer') {
-      payload['ПРИЧИНА ПЕРЕВОДА'] = reasonField.trim();
-      payload['ПЕРЕВОД ИЗ КАКОГО СОЕДИНЕНИЯ'] = transferFrom;
-      payload['ПЕРЕВОД В КАКОЕ СОЕДИНЕНИЕ'] = transferTo;
-    } else if (repType === 'position') {
-      payload['РЕАЛЬНЫЙ ВОЗРАСТ КАНДИДАТА'] = realAgeField.trim();
-      payload['ПРИЧИНА ПОДАЧИ КАНДИДАТУРЫ НА ДОЛЖНОСТЬ'] = reasonField.trim();
-      payload['ЛИЧНЫЕ КАЧЕСТВА КАНДИДАТА ДЛЯ ДОЛЖНОСТИ'] = qualitiesField.trim();
-    } else if (repType === 'leave') {
-      payload['ПЕРИОД ОТПУСКА / НЕАКТИВА'] = leaveDates.trim();
-      payload['ПРИЧИНА ОТСУТСТВИЯ'] = reasonField.trim();
-    } else if (repType === 'workoff') {
-      payload['ДОКАЗАТЕЛЬСТВА ОТРАБОТКИ'] = evidenceLink.trim();
-      payload['КОММЕНТАРИЙ ДЛЯ ОВП ИСБ'] = reasonField.trim();
-    }
+    setStatusMsg(null);
 
     const supabase = createClient();
+    const formattedText = activeTemplate.fields
+      .map((f) => `${f}: ${fieldValues[f] || '—'}`)
+      .join('\n');
+
     const { data, error } = await supabase
       .from('reports')
       .insert({
-        profile_id: profile.id,
         author_id: profile.id,
-        report_type: currentRepMeta.title,
-        payload,
+        profile_id: profile.id,
+        report_type: activeTemplate.type,
+        title: `${activeTemplate.type} — ${profile.callsign || profile.discord_username || 'Боец'}`,
+        content: formattedText,
+        payload: {
+          ...fieldValues,
+          Позывной: profile.callsign || profile.discord_username || 'Военнослужащий',
+        },
         status: 'pending',
         messages: [],
       })
@@ -230,98 +114,54 @@ export function ReportsAndComplaints({
       .single();
 
     if (error) {
-      setFeedback({ type: 'err', text: `Ошибка отправки рапорта: ${error.message}` });
+      setStatusMsg({ type: 'err', text: `Ошибка отправки рапорта: ${error.message}` });
     } else if (data) {
       setReports((prev) => [data, ...prev]);
-      setReasonField('');
-      setQualitiesField('');
-      setOfficerRecField('');
-      setEvidenceLink('');
-      setFeedback({
+      setStatusMsg({
         type: 'ok',
-        text: `${currentRepMeta.title} зарегистрирован. В карточке ниже открыт служебный тикет-чат с командованием.`,
+        text: 'Рапорт зарегистрирован и передан в АСУ ИГШ. В карточке ниже открыт тикет-чат со штабом.',
       });
     }
     setBusy(false);
   };
 
-  const handleIsbSubmit = async (e: React.FormEvent) => {
+  const handleSubmitComplaint = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!complaintDetails.trim()) return;
     setBusy(true);
-    setFeedback(null);
+    setStatusMsg(null);
+
     const supabase = createClient();
+    const { data, error } = await supabase
+      .from('isb_complaints')
+      .insert({
+        author_id: profile.id,
+        complaint_type: complaintType,
+        target_callsign: targetCallsign.trim() || null,
+        du_article: duArticle.trim() || null,
+        details: complaintDetails.trim(),
+        evidence_url: evidenceLink.trim() || null,
+        status: 'open',
+        messages: [],
+      })
+      .select()
+      .single();
 
-    if (isbMode === 'appeal') {
-      const pen = myActivePenalties.find((p) => p.id === selectedPenaltyId);
-      if (!pen) {
-        setFeedback({ type: 'err', text: 'Выберите активное взыскание для подачи апелляции.' });
-        setBusy(false);
-        return;
-      }
-
-      const hoursPassed = (Date.now() - new Date(pen.created_at).getTime()) / 3600000;
-      if (hoursPassed > 48) {
-        setFeedback({
-          type: 'err',
-          text: 'Истёк 48-часовой уставной срок подачи апелляции (Раздел 5 ИГШ-ДУ №001).',
-        });
-        setBusy(false);
-        return;
-      }
-
-      const { data, error } = await supabase
-        .from('isb_complaints')
-        .insert({
-          author_id: profile.id,
-          complaint_type: 'appeal',
-          related_record_id: pen.id,
-          du_article: pen.title,
-          description: isbDesc.trim(),
-          evidence_url: isbEvidence.trim() || null,
-          status: 'pending',
-          messages: [],
-        })
-        .select()
-        .single();
-
-      if (error) {
-        setFeedback({ type: 'err', text: error.message });
-      } else if (data) {
-        setComplaints((prev) => [data, ...prev]);
-        setIsbDesc('');
-        setIsbEvidence('');
-        setFeedback({
-          type: 'ok',
-          text: 'Апелляция принята ОВК ИСБ. Течение 7-суточного срока отработки заморожено. Открыт тикет-чат с инспектором.',
-        });
-      }
-    } else {
-      const { data, error } = await supabase
-        .from('isb_complaints')
-        .insert({
-          author_id: profile.id,
-          complaint_type: 'complaint',
-          target_profile_id: targetSoldierId || null,
-          du_article: duArticle,
-          description: isbDesc.trim(),
-          evidence_url: isbEvidence.trim() || null,
-          status: 'pending',
-          messages: [],
-        })
-        .select()
-        .single();
-
-      if (error) {
-        setFeedback({ type: 'err', text: error.message });
-      } else if (data) {
-        setComplaints((prev) => [data, ...prev]);
-        setIsbDesc('');
-        setIsbEvidence('');
-        setFeedback({
-          type: 'ok',
-          text: 'Заявление (жалоба) зарегистрировано в контуре ОВП / ОВК ИСБ. В карточке ниже открыт тикет-чат.',
-        });
-      }
+    if (error) {
+      setStatusMsg({ type: 'err', text: `Ошибка подачи заявления в ИСБ: ${error.message}` });
+    } else if (data) {
+      setComplaints((prev) => [data, ...prev]);
+      setTargetCallsign('');
+      setDuArticle('');
+      setComplaintDetails('');
+      setEvidenceLink('');
+      setStatusMsg({
+        type: 'ok',
+        text:
+          complaintType === 'appeal'
+            ? 'Апелляция зарегистрирована (срок рассмотрения ИСБ — 48 часов). Тикет-чат открыт.'
+            : 'Заявление зарегистрировано в производстве ИСБ. Тикет-чат открыт.',
+      });
     }
     setBusy(false);
   };
@@ -343,399 +183,120 @@ export function ReportsAndComplaints({
           </div>
         </div>
 
-        <p className="mt-3 text-xs text-[#8E929B] leading-relaxed">
-          Единый цифровой инструмент для централизованной подачи электронных рапортов и тикет-обращений личным составом 8-го ОТО «Имперский блок».
+        <p className="mt-3 text-xs text-[#8E929B]">
+          Единый цифровой инструмент для централизованной подачи электронных рапортов и
+          тикет-обращений личным составом 8-го ОТО «Имперский блок».
         </p>
 
-        <div className="mt-4 grid grid-cols-2 gap-2 font-mono text-[11px]">
+        <div className="mt-4 grid grid-cols-2 gap-2.5 font-mono text-xs">
           <button
             type="button"
-            onClick={() => {
-              setSection('reports');
-              setFeedback(null);
-            }}
-            className={`py-2.5 px-2 rounded-[4px] border uppercase flex items-center justify-center gap-1.5 ${
-              section === 'reports'
+            onClick={() => setSubMode('reports')}
+            className={`flex items-center justify-center gap-2 rounded-[4px] border py-3 uppercase transition-all ${
+              subMode === 'reports'
                 ? 'border-[#C5A059] bg-[#1E2128] text-[#DFC07A] font-bold'
-                : 'border-[#C5A059]/15 bg-[#121316] text-[#8E929B]'
+                : 'border-[#C5A059]/20 bg-[#121316] text-[#8E929B]'
             }`}
           >
-            <FileSignature className="h-3.5 w-3.5" />
+            <FileSignature className="h-4 w-4 text-[#C5A059]" />
             <span>ПЕРЕЧЕНЬ РАПОРТОВ</span>
           </button>
 
           <button
             type="button"
-            onClick={() => {
-              setSection('isb');
-              setFeedback(null);
-            }}
-            className={`py-2.5 px-2 rounded-[4px] border uppercase flex items-center justify-center gap-1.5 ${
-              section === 'isb'
+            onClick={() => setSubMode('isb')}
+            className={`flex items-center justify-center gap-2 rounded-[4px] border py-3 uppercase transition-all ${
+              subMode === 'isb'
                 ? 'border-[#C5A059] bg-[#1E2128] text-[#DFC07A] font-bold'
-                : 'border-[#C5A059]/15 bg-[#121316] text-[#8E929B]'
+                : 'border-[#C5A059]/20 bg-[#121316] text-[#8E929B]'
             }`}
           >
-            <Scale className="h-3.5 w-3.5" />
-            <span>ЗАЯВЛЕНИЯ В ИСБ</span>
+            <Scale className="h-4 w-4 text-[#C5A059]" />
+            <span>ПЕРЕЧЕНЬ ЗАЯВЛЕНИЙ</span>
           </button>
         </div>
       </TacticalCard>
 
-      {feedback && (
+      {statusMsg && (
         <div
-          className={`rounded-[4px] border p-3.5 font-mono text-xs ${
-            feedback.type === 'ok'
+          className={`rounded-[4px] border p-3.5 text-xs font-mono ${
+            statusMsg.type === 'ok'
               ? 'border-[#2ECC71]/40 bg-[#2ECC71]/10 text-[#2ECC71]'
               : 'border-[#E74C3C]/40 bg-[#E74C3C]/10 text-[#E74C3C]'
           }`}
         >
-          {feedback.text}
+          {statusMsg.text}
         </div>
       )}
 
-      {section === 'reports' && (
+      {subMode === 'reports' && (
         <div className="space-y-5">
-          <TacticalCard className="p-5 sm:p-6">
-            <form onSubmit={handleReportSubmit} className="space-y-4">
-              <div>
-                <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1.5">
-                  ПЕРЕЧЕНЬ РАПОРТОВ *
-                </label>
-                <select
-                  value={repType}
-                  onChange={(e) => setRepType(e.target.value)}
-                  className="w-full rounded-[4px] border border-[#C5A059]/30 bg-[#121316] px-3 py-2.5 text-sm text-[#DFC07A]"
-                >
-                  {REPORT_TYPES.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.title}
-                    </option>
-                  ))}
-                </select>
-                <p className="mt-1.5 text-xs text-[#8E929B]">{currentRepMeta.subtitle}</p>
-              </div>
+          <TacticalCard className="p-5 sm:p-6 space-y-4">
+            <div>
+              <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1.5">
+                ПЕРЕЧЕНЬ РАПОРТОВ *
+              </label>
+              <select
+                value={selectedReportType}
+                onChange={(e) => setSelectedReportType(e.target.value)}
+                className="w-full rounded-[4px] border border-[#C5A059]/30 bg-[#121316] px-3.5 py-2.5 text-sm font-semibold text-[#DFC07A]"
+              >
+                {REPORT_TEMPLATES.map((tpl) => (
+                  <option key={tpl.type} value={tpl.type}>
+                    {tpl.type}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1.5 text-xs text-[#8E929B]">{activeTemplate.desc}</p>
+            </div>
 
-              <div>
-                <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                  ИГРОВОЕ ФИО *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={gameFio}
-                  onChange={(e) => setGameFio(e.target.value)}
-                  placeholder="Укажите полное ФИО вашего игрового персонажа"
-                  className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                />
-              </div>
-
-              <div>
-                <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                  ИГРОВОЙ НИКНЕЙМ И ПОЗЫВНОЙ *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={nickAndCallsign}
-                  onChange={(e) => setNickAndCallsign(e.target.value)}
-                  placeholder="Укажите игровой никнейм и позывной"
-                  className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                />
-              </div>
-
-              {repType === 'kps' && (
-                <>
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      ПРИЧИНА ПОДАЧИ РАПОРТА НА ВУС *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={reasonField}
-                      onChange={(e) => setReasonField(e.target.value)}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      ЖЕЛАЕМАЯ ВУС *
-                    </label>
-                    <select
-                      value={selectedVus}
-                      onChange={(e) => setSelectedVus(e.target.value)}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                    >
-                      {KPS_9_VUS.map((v) => (
-                        <option key={v} value={v}>
-                          {v}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </>
-              )}
-
-              {repType === 'kus' && (
-                <>
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      ПРИЧИНА ПОДАЧИ РАПОРТА НА СТАТУС ОФИЦЕРА *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={reasonField}
-                      onChange={(e) => setReasonField(e.target.value)}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      ЛИЧНЫЕ КАЧЕСТВА КАНДИДАТА ДЛЯ СТАТУСА ОФИЦЕРА *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={qualitiesField}
-                      onChange={(e) => setQualitiesField(e.target.value)}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      НАЛИЧИЕ РЕКОМЕНДАЦИИ ОТ ДЕЙСТВУЮЩЕГО ОФИЦЕРА *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={officerRecField}
-                      onChange={(e) => setOfficerRecField(e.target.value)}
-                      placeholder="Укажите звание и позывной офицера / ссылку на рекомендацию"
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                    />
-                  </div>
-                </>
-              )}
-
-              {repType === 'enlist' && (
-                <>
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      НАЛИЧИЕ НЕОБХОДИМОЙ ВУС *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={existingVusText}
-                      onChange={(e) => setExistingVusText(e.target.value)}
-                      placeholder="Укажите полученную ВУС (подтверждается сертификатом ИСИ в личном деле)"
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      ЖЕЛАЕМОЕ СОЕДИНЕНИЕ *
-                    </label>
-                    <select
-                      value={enlistDept}
-                      onChange={(e) => setEnlistDept(e.target.value)}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                    >
-                      {ENLIST_5_DEPTS.map((d) => (
-                        <option key={d} value={d}>
-                          {d}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </>
-              )}
-
-              {repType === 'transfer' && (
-                <>
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      ПРИЧИНА ПЕРЕВОДА *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={reasonField}
-                      onChange={(e) => setReasonField(e.target.value)}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                        ПЕРЕВОД ИЗ КАКОГО СОЕДИНЕНИЯ *
-                      </label>
-                      <select
-                        value={transferFrom}
-                        onChange={(e) => setTransferFrom(e.target.value)}
-                        className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                      >
-                        {TRANSFER_4_DEPTS.map((d) => (
-                          <option key={d} value={d}>
-                            {d}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                        ПЕРЕВОД В КАКОЕ СОЕДИНЕНИЕ *
-                      </label>
-                      <select
-                        value={transferTo}
-                        onChange={(e) => setTransferTo(e.target.value)}
-                        className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                      >
-                        {TRANSFER_4_DEPTS.map((d) => (
-                          <option key={d} value={d}>
-                            {d}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {repType === 'position' && (
-                <>
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      РЕАЛЬНЫЙ ВОЗРАСТ КАНДИДАТА *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={realAgeField}
-                      onChange={(e) => setRealAgeField(e.target.value)}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      ПРИЧИНА ПОДАЧИ КАНДИДАТУРЫ НА ДОЛЖНОСТЬ *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={reasonField}
-                      onChange={(e) => setReasonField(e.target.value)}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      ЛИЧНЫЕ КАЧЕСТВА КАНДИДАТА ДЛЯ ДОЛЖНОСТИ *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={qualitiesField}
-                      onChange={(e) => setQualitiesField(e.target.value)}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                    />
-                  </div>
-                </>
-              )}
-
-              {repType === 'leave' && (
-                <>
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      ПЕРИОД ОТСУТСТВИЯ *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={leaveDates}
-                      onChange={(e) => setLeaveDates(e.target.value)}
-                      placeholder="Напр.: с 01.02.2027 по 07.02.2027"
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      ПРИЧИНА ОТПУСКА / НЕАКТИВА *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={reasonField}
-                      onChange={(e) => setReasonField(e.target.value)}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                    />
-                  </div>
-                </>
-              )}
-
-              {repType === 'workoff' && (
-                <>
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      ССЫЛКА НА ДОКАЗАТЕЛЬСТВА ВЫПОЛНЕНИЯ ОТРАБОТКИ *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={evidenceLink}
-                      onChange={(e) => setEvidenceLink(e.target.value)}
-                      placeholder="https://..."
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      ПОЯСНЕНИЕ ДЛЯ ИНСПЕКТОРА ОВП ИСБ *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={reasonField}
-                      onChange={(e) => setReasonField(e.target.value)}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
-                    />
-                  </div>
-                </>
-              )}
+            <form onSubmit={handleSubmitReport} className="space-y-3">
+              {activeTemplate.fields.map((field) => (
+                <div key={field}>
+                  <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
+                    {field} *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={fieldValues[field] || ''}
+                    onChange={(e) =>
+                      setFieldValues((prev) => ({ ...prev, [field]: e.target.value }))
+                    }
+                    className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3.5 py-2.5 text-sm text-[#F2F2F2]"
+                  />
+                </div>
+              ))}
 
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full flex items-center justify-center gap-2 rounded-[4px] bg-imperial-gold-grad px-5 py-3 font-mono text-xs font-bold uppercase text-[#121316]"
+                className="w-full flex items-center justify-center gap-2 rounded-[4px] bg-imperial-gold-grad py-3 font-mono text-xs font-bold uppercase tracking-wider text-[#121316] active:scale-[0.98]"
               >
                 <Send className="h-4 w-4" />
-                <span>ОТПРАВИТЬ РАПОРТ</span>
+                <span>{busy ? 'ОТПРАВКА...' : 'ОТПРАВИТЬ РАПОРТ'}</span>
               </button>
             </form>
           </TacticalCard>
 
-          <div className="space-y-2.5">
-            <div className="font-mono text-xs uppercase text-[#C5A059]">
-              МОИ ПОСЛЕДНИЕ РАПОРТЫ ({reports.length})
+          <TacticalCard className="p-5 space-y-3">
+            <div className="font-mono text-xs uppercase tracking-wider text-[#C5A059]">
+              ВАШИ ПОДАННЫЕ РАПОРТЫ И ТИКЕТ-ЧАТЫ ({reports.length})
             </div>
             {reports.length === 0 ? (
-              <TacticalCard className="p-5 text-center text-xs text-[#8E929B]">
-                Вы ещё не подавали электронных рапортов.
-              </TacticalCard>
+              <p className="text-xs text-[#8E929B]">Поданных рапортов пока нет.</p>
             ) : (
               reports.map((rep) => (
-                <TacticalCard key={rep.id} className="p-4 space-y-2">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="space-y-1 text-xs">
-                      <div className="font-bold text-[#F2F2F2]">{rep.report_type}</div>
-                      <div className="font-mono text-[10px] text-[#8E929B]">
-                        {new Date(rep.created_at).toLocaleString('ru-RU')}
-                      </div>
-                    </div>
+                <div
+                  key={rep.id}
+                  className="rounded-[4px] border border-[#C5A059]/20 bg-[#121316] p-3.5 space-y-2 text-xs"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-[#F2F2F2]">
+                      {rep.report_type || rep.title}
+                    </span>
                     <span
-                      className={`shrink-0 flex items-center gap-1 font-mono text-[10px] uppercase ${
+                      className={`inline-flex items-center gap-1 font-mono text-[10px] uppercase ${
                         rep.status === 'approved'
                           ? 'text-[#2ECC71]'
                           : rep.status === 'rejected'
@@ -746,13 +307,16 @@ export function ReportsAndComplaints({
                       {rep.status === 'approved' && <CheckCircle2 className="h-3.5 w-3.5" />}
                       {rep.status === 'rejected' && <XCircle className="h-3.5 w-3.5" />}
                       {rep.status === 'pending' && <Clock className="h-3.5 w-3.5" />}
-                      {rep.status === 'approved'
-                        ? 'УТВЕРЖДЁН'
-                        : rep.status === 'rejected'
-                        ? 'ОТКЛОНЁН'
-                        : 'НА РАССМОТРЕНИИ'}
+                      <span>
+                        {rep.status === 'approved'
+                          ? 'УТВЕРЖДЁН'
+                          : rep.status === 'rejected'
+                          ? 'ОТКЛОНЁН'
+                          : 'НА РАССМОТРЕНИИ'}
+                      </span>
                     </span>
                   </div>
+                  <p className="text-[#8E929B] whitespace-pre-line">{rep.content}</p>
 
                   <TicketChatBox
                     table="reports"
@@ -761,223 +325,160 @@ export function ReportsAndComplaints({
                     isClosed={rep.status !== 'pending'}
                     profile={profile}
                     roleLabel="ЗАЯВИТЕЛЬ"
-                    title="ТИКЕТ-ЧАТ ПО РАПОРТУ"
+                    title="СВЯЗЬ СО ШТАБОМ ПО РАПОРТУ"
                   />
-                </TacticalCard>
+                </div>
               ))
             )}
-          </div>
+          </TacticalCard>
         </div>
       )}
 
-      {section === 'isb' && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-2 font-mono text-[10px]">
-            <button
-              type="button"
-              onClick={() => setShowReglament(showReglament === 'complaint' ? 'none' : 'complaint')}
-              className="flex items-center justify-center gap-1.5 rounded-[4px] border border-[#C5A059]/30 bg-[#181A1F] py-2 text-[#DFC07A] uppercase"
-            >
-              <BookOpen className="h-3.5 w-3.5" />
-              <span>РЕГЛАМЕНТ ЖАЛОБ</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowReglament(showReglament === 'appeal' ? 'none' : 'appeal')}
-              className="flex items-center justify-center gap-1.5 rounded-[4px] border border-[#C5A059]/30 bg-[#181A1F] py-2 text-[#DFC07A] uppercase"
-            >
-              <BookOpen className="h-3.5 w-3.5" />
-              <span>РЕГЛАМЕНТ АПЕЛЛЯЦИЙ</span>
-            </button>
-          </div>
+      {subMode === 'isb' && (
+        <div className="space-y-5">
+          <TacticalCard className="p-5 sm:p-6 space-y-4">
+            <div className="flex items-start gap-2.5 rounded-[4px] border border-[#C5A059]/25 bg-[#121316] p-3 text-xs text-[#8E929B]">
+              <AlertTriangle className="h-4 w-4 text-[#C5A059] shrink-0 mt-0.5" />
+              <span>
+                Подача жалоб на нарушения Устава / ДУ и обжалование дисциплинарных взысканий в
+                течение 48 часов (Раздел 6 ДУ). Ложный донос наказуем по ст. 24 ДУ.
+              </span>
+            </div>
 
-          {showReglament === 'complaint' && (
-            <TacticalCard className="p-4 border-[#C5A059]/40 text-xs text-[#8E929B] space-y-1">
-              <div className="font-mono text-[#C5A059] font-bold">
-                РЕГЛАМЕНТ ПОДАЧИ ЖАЛОБ НА ВОЕННОСЛУЖАЩИХ ОБЪЕДИНЕНИЯ:
-              </div>
-              <p>
-                • Жалоба подаётся в течение 7 суток с момента совершения проступка с обязательным приложением доказательств.
-              </p>
-              <p>• Фальсификация доказательств карается по ст. 22 и ст. 24 ДУ.</p>
-            </TacticalCard>
-          )}
-
-          {showReglament === 'appeal' && (
-            <TacticalCard className="p-4 border-[#C5A059]/40 text-xs text-[#8E929B] space-y-1">
-              <div className="font-mono text-[#C5A059] font-bold">
-                РЕГЛАМЕНТ ПОДАЧИ АПЕЛЛЯЦИЙ НА ДИСЦИПЛИНАРНЫЕ ВЗЫСКАНИЯ:
-              </div>
-              <p>• Апелляция подаётся строго в течение 48 часов с момента вынесения постановления.</p>
-              <p>• На время рассмотрения (до 48 часов) течение 7-суточного срока отработки замораживается.</p>
-            </TacticalCard>
-          )}
-
-          <TacticalCard className="p-5 sm:p-6">
-            <form onSubmit={handleIsbSubmit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-2 font-mono text-[11px]">
+            <form onSubmit={handleSubmitComplaint} className="space-y-3">
+              <div className="grid grid-cols-2 gap-2 font-mono text-xs">
                 <button
                   type="button"
-                  onClick={() => setIsbMode('complaint')}
-                  className={`py-2 rounded-[4px] border uppercase ${
-                    isbMode === 'complaint'
-                      ? 'border-[#E74C3C] bg-[#E74C3C]/15 text-[#E74C3C] font-bold'
-                      : 'border-white/10 bg-[#121316] text-[#8E929B]'
+                  onClick={() => setComplaintType('complaint')}
+                  className={`py-2.5 rounded-[4px] border uppercase ${
+                    complaintType === 'complaint'
+                      ? 'border-[#C5A059] bg-[#1E2128] text-[#DFC07A] font-bold'
+                      : 'border-[#C5A059]/15 bg-[#121316] text-[#8E929B]'
                   }`}
                 >
-                  ПОДАЧА ЖАЛОБЫ
+                  ЖАЛОБА В ИСБ
                 </button>
                 <button
                   type="button"
-                  onClick={() => setIsbMode('appeal')}
-                  className={`py-2 rounded-[4px] border uppercase ${
-                    isbMode === 'appeal'
-                      ? 'border-[#F39C12] bg-[#F39C12]/15 text-[#F39C12] font-bold'
-                      : 'border-white/10 bg-[#121316] text-[#8E929B]'
+                  onClick={() => setComplaintType('appeal')}
+                  className={`py-2.5 rounded-[4px] border uppercase ${
+                    complaintType === 'appeal'
+                      ? 'border-[#C5A059] bg-[#1E2128] text-[#DFC07A] font-bold'
+                      : 'border-[#C5A059]/15 bg-[#121316] text-[#8E929B]'
                   }`}
                 >
-                  ПОДАЧА АПЕЛЛЯЦИИ
+                  АПЕЛЛЯЦИЯ (48 ЧАСОВ)
                 </button>
               </div>
-
-              {isbMode === 'complaint' ? (
-                <>
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      УКАЗАНИЕ НАРУШЕНИЯ *
-                    </label>
-                    <select
-                      value={duArticle}
-                      onChange={(e) => setDuArticle(e.target.value)}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2.5 text-sm text-[#DFC07A]"
-                    >
-                      {DU_25_ARTICLES.map((art) => (
-                        <option key={art} value={art}>
-                          {art}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                      УКАЗАНИЕ НАРУШИТЕЛЯ *
-                    </label>
-                    <select
-                      value={targetSoldierId}
-                      onChange={(e) => setTargetSoldierId(e.target.value)}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2.5 text-sm text-[#F2F2F2]"
-                    >
-                      {allProfiles.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.department_code === 'ИСПК' && !isHighCommand
-                            ? '[ЗАКРЫТЫЙ КОНТУР // ИСПК]'
-                            : `${p.callsign || 'Боец'} (${p.department_code || '—'})`}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </>
-              ) : (
-                <div>
-                  <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                    АКТИВНОЕ ВЗЫСКАНИЕ ДЛЯ ОБЖАЛОВАНИЯ (СРОК 48 ЧАСОВ) *
-                  </label>
-                  {myActivePenalties.length === 0 ? (
-                    <div className="rounded-[4px] border border-white/10 bg-[#121316] p-3 text-xs text-[#8E929B] flex items-center gap-2">
-                      <AlertTriangle className="h-4 w-4 text-[#2ECC71]" />
-                      <span>У вас нет активных дисциплинарных взысканий.</span>
-                    </div>
-                  ) : (
-                    <select
-                      value={selectedPenaltyId}
-                      onChange={(e) => setSelectedPenaltyId(e.target.value)}
-                      className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2.5 text-sm text-[#F2F2F2]"
-                    >
-                      {myActivePenalties.map((pen) => (
-                        <option key={pen.id} value={pen.id}>
-                          {pen.title} (от {new Date(pen.created_at).toLocaleString('ru-RU')})
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
-              )}
 
               <div>
                 <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                  ОБСТОЯТЕЛЬСТВА И ФАБУЛА ЗАЯВЛЕНИЯ *
+                  ПОЗЫВНОЙ ФИГУРАНТА / НОМЕР ДЕЛА
                 </label>
-                <textarea
-                  rows={3}
-                  required
-                  value={isbDesc}
-                  onChange={(e) => setIsbDesc(e.target.value)}
-                  placeholder="Подробно опишите ситуацию, время и участников..."
-                  className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] p-3 text-sm text-[#F2F2F2]"
+                <input
+                  type="text"
+                  value={targetCallsign}
+                  onChange={(e) => setTargetCallsign(e.target.value)}
+                  placeholder="Напр.: Позывной нарушителя или № дела ОВП"
+                  className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3.5 py-2.5 text-sm text-[#F2F2F2]"
                 />
               </div>
 
               <div>
                 <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
-                  ССЫЛКА НА ДОКАЗАТЕЛЬСТВА (СКРИНШОТ / ВИДЕО) *
+                  СТАТЬЯ ДУ / УСТАВА (ЕСЛИ ИЗВЕСТНА)
                 </label>
                 <input
                   type="text"
+                  value={duArticle}
+                  onChange={(e) => setDuArticle(e.target.value)}
+                  placeholder="Напр.: Ст. 4 ДУ или Ст. 14 ДУ"
+                  className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3.5 py-2.5 text-sm text-[#F2F2F2]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
+                  СУТЬ ЗАЯВЛЕНИЯ / АПЕЛЛЯЦИИ *
+                </label>
+                <textarea
+                  rows={4}
                   required
-                  value={isbEvidence}
-                  onChange={(e) => setIsbEvidence(e.target.value)}
+                  value={complaintDetails}
+                  onChange={(e) => setComplaintDetails(e.target.value)}
+                  placeholder="Подробно изложите обстоятельства происшествия или основания для отмены взыскания..."
+                  className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] p-3.5 text-sm text-[#F2F2F2]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-mono text-[10px] uppercase text-[#8E929B] mb-1">
+                  ССЫЛКА НА ДОКАЗАТЕЛЬСТВА (СКРИНШОТ / ВИДЕО)
+                </label>
+                <input
+                  type="url"
+                  value={evidenceLink}
+                  onChange={(e) => setEvidenceLink(e.target.value)}
                   placeholder="https://..."
-                  className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3 py-2 text-sm text-[#F2F2F2]"
+                  className="w-full rounded-[4px] border border-[#C5A059]/25 bg-[#121316] px-3.5 py-2.5 text-sm text-[#F2F2F2]"
                 />
               </div>
 
               <button
                 type="submit"
-                disabled={busy || (isbMode === 'appeal' && myActivePenalties.length === 0)}
-                className="w-full flex items-center justify-center gap-2 rounded-[4px] bg-imperial-gold-grad px-5 py-3 font-mono text-xs font-bold uppercase text-[#121316]"
+                disabled={busy}
+                className="w-full flex items-center justify-center gap-2 rounded-[4px] bg-imperial-gold-grad py-3 font-mono text-xs font-bold uppercase tracking-wider text-[#121316]"
               >
                 <Send className="h-4 w-4" />
-                <span>
-                  {isbMode === 'appeal' ? 'ОТПРАВИТЬ АПЕЛЛЯЦИЮ В ИСБ' : 'ОТПРАВИТЬ ЖАЛОБУ В ИСБ'}
-                </span>
+                <span>{busy ? 'ОТПРАВКА...' : 'ЗАРЕГИСТРИРОВАТЬ В ИСБ'}</span>
               </button>
             </form>
           </TacticalCard>
 
-          {complaints.length > 0 && (
-            <div className="space-y-2">
-              <div className="font-mono text-xs uppercase text-[#C5A059]">
-                МОИ ЗАЯВЛЕНИЯ В ИСБ ({complaints.length})
-              </div>
-              {complaints.map((c) => (
-                <TacticalCard key={c.id} className="p-4 text-xs space-y-2">
-                  <div className="flex justify-between font-mono text-[10px]">
-                    <span className="text-[#DFC07A] uppercase">
-                      {c.complaint_type === 'appeal' ? 'АПЕЛЛЯЦИЯ' : 'ЖАЛОБА'} • {c.du_article}
-                    </span>
-                    <span className="text-[#8E929B] uppercase">{c.status}</span>
-                  </div>
-                  <p className="text-[#8E929B]">{c.description}</p>
-                  {c.resolution_note && (
-                    <div className="rounded-[4px] border border-[#C5A059]/30 bg-[#121316] p-2 font-mono text-[10px] text-[#DFC07A]">
-                      Решение ИСБ: {c.resolution_note}
-                    </div>
-                  )}
-
-                  <TicketChatBox
-                    table="isb_complaints"
-                    recordId={c.id}
-                    initialMessages={c.messages}
-                    isClosed={c.status !== 'pending' && c.status !== 'open'}
-                    profile={profile}
-                    roleLabel="ЗАЯВИТЕЛЬ"
-                    title="ТИКЕТ-ЧАТ ПО ЗАЯВЛЕНИЮ ИСБ"
-                  />
-                </TacticalCard>
-              ))}
+          <TacticalCard className="p-5 space-y-3">
+            <div className="font-mono text-xs uppercase tracking-wider text-[#C5A059]">
+              ВАШИ ЗАЯВЛЕНИЯ И АПЕЛЛЯЦИИ В ИСБ ({complaints.length})
             </div>
-          )}
+            {complaints.length === 0 ? (
+              <p className="text-xs text-[#8E929B]">Обращений в ИСБ пока нет.</p>
+            ) : (
+              complaints.map((c) => {
+                const isClosed = c.status === 'closed' || c.status === 'resolved';
+                return (
+                  <div
+                    key={c.id}
+                    className="rounded-[4px] border border-[#C5A059]/20 bg-[#121316] p-3.5 space-y-2 text-xs"
+                  >
+                    <div className="flex items-center justify-between font-mono text-[10px]">
+                      <span className="text-[#C5A059] uppercase">
+                        {c.complaint_type === 'appeal' ? 'АПЕЛЛЯЦИЯ' : 'ЖАЛОБА'} •{' '}
+                        {c.target_callsign || 'Без фигуранта'}
+                      </span>
+                      <span className={isClosed ? 'text-[#2ECC71]' : 'text-[#F39C12]'}>
+                        {isClosed ? 'РАССМОТРЕНО' : 'В ПРОИЗВОДСТВЕ ИСБ'}
+                      </span>
+                    </div>
+                    <p className="text-[#F2F2F2]">{c.details}</p>
+                    {c.resolution_note && (
+                      <div className="rounded-[4px] border border-[#2ECC71]/30 bg-[#2ECC71]/10 p-2.5 text-[11px] text-[#2ECC71]">
+                        <strong>Вердикт ИСБ:</strong> {c.resolution_note}
+                      </div>
+                    )}
+
+                    <TicketChatBox
+                      table="isb_complaints"
+                      recordId={c.id}
+                      initialMessages={c.messages}
+                      isClosed={isClosed}
+                      profile={profile}
+                      roleLabel="ЗАЯВИТЕЛЬ"
+                      title="ТИКЕТ-ЧАТ С ИНСПЕКТОРОМ ИСБ"
+                    />
+                  </div>
+                );
+              })
+            )}
+          </TacticalCard>
         </div>
       )}
     </div>
